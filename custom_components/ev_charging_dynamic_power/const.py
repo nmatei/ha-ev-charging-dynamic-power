@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charging_dynamic_power"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 PLATFORMS = ["select", "sensor", "switch"]
 
@@ -82,6 +82,13 @@ TICK_SECONDS = 10
 V2C_MODE_SCHEDULE = 0  # "timed power": the profiles set up in the V2C app
 V2C_MODE_PV_MIN = 2
 V2C_MODE_PV_ONLY = 3
+
+# What the charger is running on, for the card's power badge.
+SOURCE_SOLAR = "solar"
+SOURCE_GRID = "grid"
+# Below this the charger counts as idle, and grid import as meter noise.
+CHARGING_WATTS = 50
+GRID_IMPORT_WATTS = 100
 
 SERVICE_SET_PLAN = "set_plan"
 SERVICE_SELECT_PROFILE = "select_profile"

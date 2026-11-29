@@ -132,6 +132,7 @@ async def test_discovers_volvo_on_v2c(hass: HomeAssistant) -> None:
         "plug_entity": f"binary_sensor.{p}_connected",
         "charge_mode_select": "select.outside_v2c_trydan_charger_charge_mode",
         "charger_power_entity": f"sensor.{p}_charge_power",
+        "grid_power_entity": f"sensor.{p}_house_power",
     }
 
 

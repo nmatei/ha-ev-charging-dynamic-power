@@ -388,20 +388,30 @@ class EvChargingPlanCard extends LitElement {
     const active = this._viewingActive ? (entity.attributes.active_segment as number | null) : null;
     const state = entity.state as string;
     const outsideHours = state === 'off' && entity.attributes.outside_hours === true;
+    const nextStart = entity.attributes.next_start as string | null | undefined;
     const stateLabel = outsideHours
-      ? t.outside_hours
+      ? nextStart
+        ? fill(t.scheduled_at, { time: nextStart })
+        : t.outside_hours
       : (MODES as string[]).includes(state)
         ? t.mode[state as Mode]
         : (t.status[state] ?? state);
     const selected = this._selected !== null && this._selected < plan.length ? this._selected : null;
     const power = this._chargerPower();
+    const sourceLabel =
+      { solar: t.from_solar, grid: t.from_grid }[entity.attributes.power_source as string] ?? '';
 
     return html`
       <ha-card>
         <div class="header">
           <div class="title">${title || t.card_name}</div>
           ${power
-            ? html`<div class="power" title=${t.charger_power} aria-label="${t.charger_power}: ${power}">
+            ? html`<div
+                class="power"
+                data-source=${entity.attributes.power_source ?? 'none'}
+                title="${t.charger_power}${sourceLabel ? ` · ${sourceLabel}` : ''}"
+                aria-label="${t.charger_power}: ${power}${sourceLabel ? `, ${sourceLabel}` : ''}"
+              >
                 <ha-icon icon="mdi:ev-station"></ha-icon>${power}
               </div>`
             : nothing}
@@ -825,7 +835,13 @@ class EvChargingPlanCard extends LitElement {
   private _renderHours(plan: Segment[], index: number): TemplateResult {
     const t = this._t;
     const segment = plan[index];
-    const custom = Boolean(segment.start && segment.end);
+    // "all" day, the "sun" preset (sunrise to sunset, one tap), or "custom" hours.
+    const choice = !(segment.start && segment.end)
+      ? 'all'
+      : segment.start === 'sunrise' && segment.end === 'sunset'
+        ? 'sun'
+        : 'custom';
+    const custom = choice === 'custom';
     const hours = { start: segment.start ?? DEFAULT_HOURS.start, end: segment.end ?? DEFAULT_HOURS.end };
     const change = (patch: Partial<typeof hours>) => {
       const next = setHours(plan, index, { ...hours, ...patch });
@@ -833,6 +849,13 @@ class EvChargingPlanCard extends LitElement {
       // the control goes back to showing what is actually set.
       if (next === plan) this.requestUpdate();
       else this._edit(next);
+    };
+    const choose = (picked: string) => {
+      if (picked === 'all') return this._edit(setHours(plan, index, null));
+      if (picked === 'sun') return this._edit(setHours(plan, index, { start: 'sunrise', end: 'sunset' }));
+      // Coming from the preset, "only between" starts from clock times, so
+      // the two choices stay distinct.
+      this._edit(setHours(plan, index, choice === 'sun' ? DEFAULT_HOURS : hours));
     };
     const moment = (which: 'start' | 'end', label: string) => {
       const value = hours[which];
@@ -869,19 +892,15 @@ class EvChargingPlanCard extends LitElement {
       <div class="fields">
         <label class="field">
           <span class="label">${t.hours}</span>
-          <select
-            @change=${(e: Event) =>
-              this._edit(
-                setHours(plan, index, (e.target as HTMLSelectElement).value === 'custom' ? hours : null),
-              )}
-          >
-            <option value="all" ?selected=${!custom}>${t.hours_all}</option>
+          <select @change=${(e: Event) => choose((e.target as HTMLSelectElement).value)}>
+            <option value="all" ?selected=${choice === 'all'}>${t.hours_all}</option>
+            <option value="sun" ?selected=${choice === 'sun'}>${t.hours_sun}</option>
             <option value="custom" ?selected=${custom}>${t.hours_custom}</option>
           </select>
         </label>
         ${custom ? html`${moment('start', t.hours_from)}${moment('end', t.hours_to)}` : nothing}
       </div>
-      ${custom ? html`<span class="help">${t.hours_help}</span>` : nothing}
+      ${choice !== 'all' ? html`<span class="help">${t.hours_help}</span>` : nothing}
     `;
   }
 
@@ -1281,6 +1300,14 @@ class EvChargingPlanCard extends LitElement {
       border: 1px solid var(--divider-color, #444);
     }
     .power ha-icon { --mdc-icon-size: 16px; }
+    /* While charging, the colour says where the energy comes from. The same
+       theme colours Home Assistant uses for a full battery and an active state. */
+    .power[data-source='solar'] { --source: var(--state-sensor-battery-high-color, #43a047); }
+    .power[data-source='grid'] { --source: var(--state-active-color, #f5b83d); }
+    .power[data-source='solar'], .power[data-source='grid'] {
+      color: var(--source);
+      border-color: color-mix(in srgb, var(--source) 60%, transparent);
+    }
 
     /* A range limited to hours of the day carries a small clock mark. */
     .clock {

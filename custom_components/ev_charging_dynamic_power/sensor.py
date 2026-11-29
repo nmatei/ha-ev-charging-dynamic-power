@@ -115,12 +115,14 @@ class ChargingModeSensor(ControllerEntity, SensorEntity):
             "active_profile": controller.current_id,
             "last_profile": controller.active_id,
             "outside_hours": controller.outside_hours,
+            "next_start": controller.next_start,
             "supports_schedule": controller.adapter.supports_schedule,
             "revert_to": controller.revert_to,
             "revert_at": (
                 controller.revert_at.isoformat() if controller.revert_at else None
             ),
             "charger_power_entity": controller.config.get(CONF_CHARGER_POWER_ENTITY),
+            "power_source": controller.power_source,
             "charge_mode_options": self._charge_mode_options(),
         }
         if index is not None:

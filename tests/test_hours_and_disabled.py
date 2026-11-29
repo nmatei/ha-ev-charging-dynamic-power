@@ -150,6 +150,7 @@ async def test_range_only_charges_inside_its_hours(
         await tick(hass)
     assert hass.states.get(MODE).state == "off"
     assert attrs(hass)["outside_hours"] is True
+    assert attrs(hass)["next_start"] == "07:00"
     assert attrs(hass)["active_segment"] == 0
     assert hass.states.get(PAUSE).state == "on"
 
@@ -157,6 +158,7 @@ async def test_range_only_charges_inside_its_hours(
     with at(7):
         await tick(hass)
     assert hass.states.get(MODE).state == "pv_min"
+    assert attrs(hass)["next_start"] is None
     assert hass.states.get(PAUSE).state == "off"
 
 
@@ -183,6 +185,8 @@ async def test_sunrise_to_sunset_window(
             await tick(hass)
         assert hass.states.get(MODE).state == "off"
         assert hass.states.get(PAUSE).state == "on"
+        # The sun event is reported as the clock time it falls on.
+        assert attrs(hass)["next_start"] == "07:40"
         with at(7, 45):
             await tick(hass)
         assert hass.states.get(MODE).state == "fast"

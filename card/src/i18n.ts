@@ -35,6 +35,8 @@ interface Strings {
   charge_mode_keep: string;
   charge_mode_option: Record<string, string>;
   charger_power: string;
+  from_solar: string;
+  from_grid: string;
   profiles: string;
   profile_active: string;
   add_profile: string;
@@ -62,6 +64,8 @@ interface Strings {
   sunrise: string;
   sunset: string;
   outside_hours: string;
+  scheduled_at: string;
+  hours_sun: string;
   disabled: string;
   disabled_help: string;
   disable: string;
@@ -123,6 +127,8 @@ const en: Strings = {
   charge_mode_keep: 'Leave as is',
   charge_mode_option: { monophasic: 'Single-phase', threephasic: 'Three-phase', mixed: 'Mixed' },
   charger_power: 'Charger power now',
+  from_solar: 'from solar',
+  from_grid: 'partly or fully from the grid',
   profiles: 'Profiles',
   profile_active: 'active',
   add_profile: 'New profile',
@@ -150,6 +156,8 @@ const en: Strings = {
   sunrise: 'Sunrise',
   sunset: 'Sunset',
   outside_hours: 'Outside active hours',
+  scheduled_at: 'Scheduled at {time}',
+  hours_sun: 'Sunrise – Sunset',
   disabled: 'Disabled',
   disabled_help:
     'The charger is left alone and its settings are put back as they were before. Set it up by hand or in its own app; nothing here will change it.',
@@ -212,6 +220,8 @@ const ro: Strings = {
   charge_mode_keep: 'Nu schimba',
   charge_mode_option: { monophasic: 'Monofazat', threephasic: 'Trifazat', mixed: 'Mixt' },
   charger_power: 'Puterea stației acum',
+  from_solar: 'din solar',
+  from_grid: 'parțial sau total din rețea',
   profiles: 'Profile',
   profile_active: 'activ',
   add_profile: 'Profil nou',
@@ -239,6 +249,8 @@ const ro: Strings = {
   sunrise: 'Răsărit',
   sunset: 'Apus',
   outside_hours: 'În afara orelor active',
+  scheduled_at: 'Programat la {time}',
+  hours_sun: 'Răsărit – Apus',
   disabled: 'Dezactivat',
   disabled_help:
     'Stația e lăsată în pace, iar setările ei sunt puse înapoi cum erau înainte. O configurezi manual sau din aplicația ei; nimic de aici nu o mai schimbă.',

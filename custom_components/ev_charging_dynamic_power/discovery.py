@@ -233,6 +233,18 @@ def discover_charger(
                 id_suffixes=("_charge_mode",),
             ),
         )
+        # The charger's own meter reading at the grid connection. Only used
+        # to tell solar from grid charging; the charger does the regulating.
+        put(
+            CONF_GRID_POWER_ENTITY,
+            _find(
+                pool,
+                "sensor",
+                translation_keys=("house_power",),
+                uid_suffixes=("_house_power",),
+                id_suffixes=("_house_power",),
+            ),
+        )
         # Not by device class: house and solar power are power sensors too.
         put(
             CONF_CHARGER_POWER_ENTITY,
@@ -307,7 +319,11 @@ def discover_grid_meter(hass: HomeAssistant) -> dict[str, Any]:
 # Settings added after the first release. Entries created before them do not
 # have the key at all, so they get the discovered entity; an entry where the
 # user cleared the field has the key set to None and is left alone.
-LATER_ADDED_KEYS = (CONF_CHARGE_MODE_SELECT, CONF_CHARGER_POWER_ENTITY)
+LATER_ADDED_KEYS = (
+    CONF_CHARGE_MODE_SELECT,
+    CONF_CHARGER_POWER_ENTITY,
+    CONF_GRID_POWER_ENTITY,
+)
 
 
 def with_discovered_defaults(

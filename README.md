@@ -74,9 +74,10 @@ Add the integration once per car + charger pair. When two pairs use the same cha
 Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair's *Charging mode* sensor. No separate card installation is needed.
 
 - Drag the limits between ranges (arrow keys also work; hold Shift for 1 % steps). A range cannot be made narrower than 5 %.
-- Tap a range to change its mode and current, split it, or delete it. The panel also shows what the charger is drawing right now.
+- Tap a range to change its mode and current, split it, or delete it.
+- The badge next to the title shows what the charger is drawing right now. While it charges, the badge is green when the house is not importing from the grid and yellow when it is (at least partly charging from the grid).
 - If the charger has a charge mode selector (single / three phase on a V2C), each range can set it; "Leave as is" keeps whatever the charger is on.
-- **Active hours** limits a range to part of the day: "All day", or "Only between" a start and a stop, each "At a time", "Sunrise" or "Sunset". A range with hours shows a small clock; while it is the active range but outside its hours, the card says "Outside active hours".
+- **Active hours** limits a range to part of the day: "All day", or "Only between" a start and a stop, each "At a time", "Sunrise" or "Sunset". "Sunrise – Sunset" in the same list sets both ends in one tap. A range with hours shows a small clock; while it is the active range but outside its hours, the card says when it starts ("Scheduled at 07:30").
 - **Save** applies the plan immediately.
 
 ### Profiles

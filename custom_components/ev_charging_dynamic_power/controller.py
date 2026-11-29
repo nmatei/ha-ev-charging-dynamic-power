@@ -31,17 +31,24 @@ from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from .chargers import ChargerAdapter, create_adapter
-from .chargers.base import float_state
+from .chargers.base import float_state, power_watts
 from .const import (
+    CHARGING_WATTS,
     CONF_CAR_CHARGING_SWITCH,
+    CONF_CHARGER_POWER_ENTITY,
+    CONF_GRID_POWER_ENTITY,
+    CONF_INVERT_GRID,
     CONF_PLUG_ENTITY,
     CONF_SOC_ENTITY,
     DEFAULT_PROFILE_NAME,
     DISABLED_PROFILE_ID,
     DISABLED_PROFILE_NAME,
     DOMAIN,
+    GRID_IMPORT_WATTS,
     MAX_PROFILES,
     MODE_OFF,
+    SOURCE_GRID,
+    SOURCE_SOLAR,
     STATUS_DISABLED,
     STATUS_UNPLUGGED,
     STATUS_WAITING,
@@ -121,6 +128,8 @@ class ChargingController:
         self.snapshot: dict[str, Any] | None = None
         # True while the active segment is outside its hours of the day.
         self.outside_hours = False
+        # While outside them: the local clock time ("07:30") they start at.
+        self.next_start: str | None = None
         self.active_index: int | None = None
         self.status: str = STATUS_WAITING
         self.soc: float | None = None
@@ -268,6 +277,22 @@ class ChargingController:
                 return MODE_OFF
             return self.plan[self.active_index].mode
         return self.status
+
+    @property
+    def power_source(self) -> str | None:
+        """What the charger is running on right now: "solar", "grid" or None.
+
+        None when it is not charging, or when either reading is missing.
+        Whatever the house imports while the car charges counts as the car
+        charging from the grid, since the car is the load that could give way.
+        """
+        charger = power_watts(self.hass, self.config.get(CONF_CHARGER_POWER_ENTITY))
+        grid = power_watts(self.hass, self.config.get(CONF_GRID_POWER_ENTITY))
+        if charger is None or grid is None or charger < CHARGING_WATTS:
+            return None
+        if self.config.get(CONF_INVERT_GRID):
+            grid = -grid
+        return SOURCE_GRID if grid > GRID_IMPORT_WATTS else SOURCE_SOLAR
 
     @property
     def target_current(self) -> float | None:
@@ -528,6 +553,7 @@ class ChargingController:
         self.active_index = index
         segment = self.plan[index]
         self.outside_hours = not self._within_hours(segment)
+        self.next_start = self._start_time(segment) if self.outside_hours else None
         if self.outside_hours:
             # Outside its hours a segment means "do not charge".
             segment = replace(segment, mode=MODE_OFF)
@@ -545,6 +571,13 @@ class ChargingController:
             self._sun_time("sunset", now),
         )
 
+    def _start_time(self, segment: Segment) -> str | None:
+        """When the segment's hours begin, as a clock time; sun events resolved."""
+        if segment.start in ("sunrise", "sunset"):
+            moment = self._sun_time(segment.start, dt_util.now())
+            return moment.strftime("%H:%M") if moment else None
+        return segment.start
+
     def _sun_time(self, event: str, now: datetime) -> dt_time | None:
         """Local clock time of today's sunrise or sunset, if there is one."""
         moment = get_astral_event_date(self.hass, event, now.date())
@@ -553,6 +586,7 @@ class ChargingController:
     def _idle(self, status: str) -> None:
         self.active_index = None
         self.outside_hours = False
+        self.next_start = None
         self.status = status
         self.adapter.reset()
 

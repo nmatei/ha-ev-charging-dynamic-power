@@ -40,7 +40,7 @@
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
           "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
-          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
+          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export. La V2C e folosită doar ca să arate dacă mașina se încarcă din solar sau din rețea.",
           "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
           "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației.",
           "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei."
@@ -75,7 +75,7 @@
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
           "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
-          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
+          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export. La V2C e folosită doar ca să arate dacă mașina se încarcă din solar sau din rețea.",
           "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
           "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației.",
           "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei."

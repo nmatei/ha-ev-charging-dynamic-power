@@ -45,6 +45,7 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - puterea curentă a stației se afișează în timp real ca badge (de exemplu „1.2 kW”), generic pentru orice stație; badge-ul stă sus, între numele mașinii și badge-ul modului activ
 - textul din intervale este pe două rânduri: „PV +” și dedesubt „min 6A” (fără spațiu între număr și A); pe un interval îngust se afișează scurt „PV” și „6A”, astfel încât textul să fie vizibil din prima
 - eticheta „PV + minimum power” se scurtează la „PV + min power”
+- textul din badge-ul cu puterea stației își schimbă culoarea când stația consumă curent: verde dacă încarcă doar din PV (var(--state-sensor-battery-high-color)), galben dacă încarcă și din rețea (var(--state-active-color))
 
 ## profile
 - pot avea mai multe profile de încărcare și pot comuta între ele (de exemplu un profil „Safe & Eco” și unul pentru încărcare rapidă până la 100%), fără să rescriu intervalele profilului anterior
@@ -54,6 +55,8 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 ## programul stației și ore
 - pe fiecare interval pot alege ca stația să își urmeze propriul program (cel din aplicația V2C, sau al stației care are așa ceva), ca înainte, când programul din V2C încărca „FV + minim” doar până la ora 21
 - sau pot alege eu, pe fiecare interval, între ce ore este activ: o oră de start și o oră de stop, fiecare putând fi o oră fixă, răsăritul sau apusul soarelui
+- când intervalul activ e în afara orelor lui, în loc de „Outside active hours” cardul arată când pornește: „Scheduled at 07:30”; pentru răsărit/apus se afișează ora reală, dacă o știm
+- pentru a seta mai rapid orele active, lista are direct și opțiunea „Sunrise – Sunset”, care setează dintr-o dată startul și stopul, fără să le aleg manual pe fiecare
 
 ## dezactivare rapidă
 - vreau un mod rapid de a opri folosirea profilelor, pentru când las stația să fie configurată manual

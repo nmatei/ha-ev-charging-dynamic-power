@@ -78,6 +78,12 @@ def _entities_schema(charger_type: str, *, with_soc: bool) -> vol.Schema:
         fields[vol.Optional(CONF_CHARGER_POWER_ENTITY)] = _entity(
             "sensor", device_class="power"
         )
+        fields[vol.Optional(CONF_GRID_POWER_ENTITY)] = _entity(
+            "sensor", device_class="power"
+        )
+        fields[vol.Optional(CONF_INVERT_GRID, default=False)] = (
+            selector.BooleanSelector()
+        )
         fields[vol.Optional(CONF_V2C_SWAP_PV_MODES, default=False)] = (
             selector.BooleanSelector()
         )

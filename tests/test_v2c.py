@@ -241,3 +241,39 @@ async def test_enabling_one_instance_disables_others_on_the_same_charger(
     assert hass.states.get("switch.volvo_follow_charging_plan").state == "off"
     assert hass.states.get("sensor.volvo_charging_mode").state == "disabled"
     assert hass.states.get("sensor.mg_charging_mode").state == "pv_min"
+
+
+async def test_power_source_tells_solar_from_grid_charging(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2)
+    charger_states(hass, 45)
+    power, grid = "sensor.evse_charge_power", "sensor.evse_house_power"
+    await setup_entry(
+        hass, {**CONFIG, "charger_power_entity": power, "grid_power_entity": grid}
+    )
+    controller = next(iter(hass.data[DOMAIN].values()))
+
+    async def source(charger, unit, net) -> str | None:
+        hass.states.async_set(power, str(charger), {"unit_of_measurement": unit})
+        hass.states.async_set(grid, str(net), {"unit_of_measurement": "W"})
+        await controller.async_evaluate()
+        return hass.states.get("sensor.car_charging_mode").attributes["power_source"]
+
+    # Not charging: nothing to say, whatever the house does.
+    assert await source(0, "kW", 1700) is None
+    assert await source(0.02, "kW", 1700) is None
+    # Charging while the house imports: from the grid.
+    assert await source(1.2, "kW", 1734) == "grid"
+    # Charging while exporting, or importing only meter noise: solar.
+    assert await source(1.2, "kW", -800) == "solar"
+    assert await source(1200, "W", 60) == "solar"
+    assert await source(1200, "W", 101) == "grid"
+    # A reading missing: do not guess.
+    assert await source(1.2, "kW", "unavailable") is None
+    assert await source("unknown", "kW", 500) is None
+
+    # A meter that reports export as positive.
+    controller.config["invert_grid"] = True
+    assert await source(1.2, "kW", 900) == "solar"
+    assert await source(1.2, "kW", -900) == "grid"
