@@ -3,6 +3,8 @@ import type { Mode } from './plan';
 interface Strings {
   mode: Record<Mode, string>;
   mode_short: Record<Mode, string>;
+  /** One short word, for ranges too narrow for mode_short. */
+  mode_tiny: Record<Mode, string>;
   mode_help: Record<Mode, string>;
   status: Record<string, string>;
   hint: string;
@@ -61,6 +63,7 @@ const en: Strings = {
     off: 'No charging',
   },
   mode_short: { fast: 'Fast', grid_pv: 'Grid + PV', pv_min: 'PV + min', pv_only: 'PV only', off: 'Off' },
+  mode_tiny: { fast: 'Fast', grid_pv: 'Grid', pv_min: 'PV', pv_only: 'PV', off: 'Off' },
   mode_help: {
     fast: 'Charges at full power, from the grid if needed.',
     grid_pv: 'Charges at a fixed current, combining grid and solar.',
@@ -125,6 +128,7 @@ const ro: Strings = {
     off: 'Fără încărcare',
   },
   mode_short: { fast: 'Rapid', grid_pv: 'Rețea + PV', pv_min: 'PV + min', pv_only: 'Doar PV', off: 'Oprit' },
+  mode_tiny: { fast: 'Rapid', grid_pv: 'Rețea', pv_min: 'PV', pv_only: 'PV', off: 'Oprit' },
   mode_help: {
     fast: 'Încarcă la putere maximă, din rețea dacă e nevoie.',
     grid_pv: 'Încarcă la un curent fix, combinând rețeaua cu panourile.',

@@ -70,11 +70,12 @@ type Ask = 'duration' | 'add' | 'rename' | 'delete' | null;
  * Row (0 or 1) of the drag thumb under each limit. Thumbs are wider than a
  * narrow range, so limits closer than this alternate between two rows.
  */
-const THUMB_CLEARANCE = 9; // battery %
-function thumbRows(plan: Segment[]): number[] {
+const THUMB_CLEARANCE = 9; // battery %, on a bar of desktop width
+const THUMB_CLEARANCE_NARROW = 14; // on a phone-width bar
+function thumbRows(plan: Segment[], clearance: number): number[] {
   const rows: number[] = [];
   for (let i = 0; i < plan.length - 1; i++) {
-    const close = i > 0 && plan[i].to - plan[i - 1].to < THUMB_CLEARANCE;
+    const close = i > 0 && plan[i].to - plan[i - 1].to < clearance;
     rows.push(close ? 1 - rows[i - 1] : 0);
   }
   return rows;
@@ -374,7 +375,8 @@ class EvChargingPlanCard extends LitElement {
       : (t.status[state] ?? state);
     const selected = this._selected !== null && this._selected < plan.length ? this._selected : null;
     const power = this._chargerPower();
-    const rows = thumbRows(plan);
+    const rows = thumbRows(plan, THUMB_CLEARANCE);
+    const narrowRows = thumbRows(plan, THUMB_CLEARANCE_NARROW);
 
     return html`
       <ha-card>
@@ -415,13 +417,19 @@ class EvChargingPlanCard extends LitElement {
                 aria-pressed=${selected === index}
                 @click=${() => this._select(index)}
               >
-                ${width >= 6 ? html`<ha-icon .icon=${ICONS[segment.mode]}></ha-icon>` : nothing}
-                ${width >= 14 ? html`<span class="seg-label">${this._segmentLabel(segment)}</span>` : nothing}
+                <ha-icon .icon=${ICONS[segment.mode]}></ha-icon>
+                ${(['wide', 'compact', 'tiny'] as const).map(
+                  (size) => html`<span class="seg-label ${size}">
+                    ${this._segmentLabel(segment, size).map((line) => html`<span>${line}</span>`)}
+                  </span>`,
+                )}
               </button>`;
             })}
             ${plan.slice(0, -1).map(
               (segment, index) => html`<div
-                class="handle ${this._dragging === index ? 'dragging' : ''} ${rows[index] ? 'low' : ''}"
+                class="handle ${this._dragging === index ? 'dragging' : ''} ${rows[index] ? 'low' : ''} ${narrowRows[index]
+                  ? 'low-n'
+                  : ''}"
                 style="left:${segment.to}%"
                 role="slider"
                 tabindex="0"
@@ -441,7 +449,7 @@ class EvChargingPlanCard extends LitElement {
               </div>`,
             )}
           </div>
-          <div class="axis ${rows.includes(1) ? 'two-rows' : ''}">
+          <div class="axis ${rows.includes(1) ? 'two-rows' : ''} ${narrowRows.includes(1) ? 'two-rows-n' : ''}">
             ${[0, 25, 50, 75, 100].map(
               (tick) => html`<span style="left:${tick}%">${tick}</span>`,
             )}
@@ -637,11 +645,22 @@ class EvChargingPlanCard extends LitElement {
     return `${kw.toLocaleString(this._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
   }
 
-  private _segmentLabel(segment: Segment): string {
+  /**
+   * Text inside a range, one entry per line, in three sizes; CSS shows the
+   * largest that fits the range's actual width:
+   * "wide" has room ("PV +" / "min 6A"), "compact" uses one short word
+   * ("PV" / "6A", "Grid" / "10A"), and "tiny" keeps only what fits in a
+   * 5 % range: "PV" / "6A", or just the current.
+   */
+  private _segmentLabel(segment: Segment, size: 'wide' | 'compact' | 'tiny'): string[] {
     const t = this._t;
-    if (segment.mode === 'pv_min') return `${t.mode_short.pv_min} ${segment.min_current ?? MIN_CURRENT} A`;
-    if (segment.current != null) return `${t.mode_short[segment.mode]} ${segment.current} A`;
-    return t.mode_short[segment.mode];
+    if (segment.mode === 'pv_min') {
+      const amps = `${segment.min_current ?? MIN_CURRENT}A`;
+      return size === 'wide' ? ['PV +', `min ${amps}`] : ['PV', amps];
+    }
+    const current = segment.current != null ? [`${segment.current}A`] : [];
+    if (size === 'tiny') return current;
+    return [size === 'wide' ? t.mode_short[segment.mode] : t.mode_tiny[segment.mode], ...current];
   }
 
   private _renderPanel(plan: Segment[], index: number): TemplateResult {
@@ -796,7 +815,12 @@ class EvChargingPlanCard extends LitElement {
     .status ha-icon { --mdc-icon-size: 16px; }
 
     /* Top margin leaves room for the battery label above the bar. */
-    .bar-wrap { position: relative; padding: 0 2px; margin-top: 30px; }
+    .bar-wrap {
+      position: relative;
+      padding: 0 2px;
+      margin-top: 30px;
+      container: bar / inline-size;
+    }
     .bar {
       position: relative;
       height: 56px;
@@ -812,9 +836,9 @@ class EvChargingPlanCard extends LitElement {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 1px;
       margin: 0;
-      padding: 0 4px;
+      padding: 0 2px;
       border: 0;
       box-sizing: border-box;
       font: inherit;
@@ -844,14 +868,31 @@ class EvChargingPlanCard extends LitElement {
       outline: 2px solid var(--primary-color, #03a9f4);
       outline-offset: 2px;
     }
-    .segment ha-icon { --mdc-icon-size: 18px; }
+    /* What a range shows depends on its real width, not on its share of the
+       bar: the same 20 % is roomy on a desktop and tight on a phone. */
+    .segment { container-type: inline-size; }
+    .segment ha-icon { --mdc-icon-size: 18px; display: none; }
     .seg-label {
+      display: none;
+      flex-direction: column;
+      align-items: center;
       max-width: 100%;
       font-size: 0.75em;
       font-weight: 600;
+      line-height: 1.15;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    }
+    @container (min-width: 18px) {
+      .segment ha-icon { display: block; }
+      .seg-label.tiny { display: flex; }
+    }
+    @container (min-width: 34px) {
+      .seg-label.tiny { display: none; }
+      .seg-label.compact { display: flex; }
+    }
+    @container (min-width: 72px) {
+      .seg-label.compact { display: none; }
+      .seg-label.wide { display: flex; }
     }
 
     /* A limit: a thin line across the bar, which lets taps through to the
@@ -952,6 +993,16 @@ class EvChargingPlanCard extends LitElement {
       color: var(--secondary-text-color);
     }
     .axis.two-rows { margin-top: 64px; }
+    /* On a phone-width bar the same thumbs are closer together, so more of
+       them need the second row. */
+    @container bar (max-width: 420px) {
+      .handle.low .thumb { top: calc(100% + 2px); }
+      .handle.low .grip { bottom: 0; }
+      .handle.low-n .thumb { top: calc(100% + 30px); }
+      .handle.low-n .grip { bottom: -30px; }
+      .axis.two-rows { margin-top: 36px; }
+      .axis.two-rows-n { margin-top: 64px; }
+    }
     .axis span { position: absolute; transform: translateX(-50%); }
     .axis span:first-child { transform: none; }
     .axis span:last-child { transform: translateX(-100%); }

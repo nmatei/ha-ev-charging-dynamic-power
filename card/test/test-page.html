@@ -113,6 +113,19 @@
         activeId = 'fast100';
         revert = { to: 'default', at: new Date(Date.now() + 4 * 3600e3).toISOString() };
       }
+      if (params.has('labels')) {
+        // Ranges of 20, 10 and 5 %, to check what text each one shows.
+        profiles[0].plan = [
+          { to: 20, mode: 'pv_min', min_current: 6 },
+          { to: 30, mode: 'pv_min', min_current: 8 },
+          { to: 35, mode: 'pv_min', min_current: 10 },
+          { to: 55, mode: 'grid_pv', current: 10 },
+          { to: 65, mode: 'grid_pv', current: 16 },
+          { to: 75, mode: 'fast' },
+          { to: 85, mode: 'pv_only' },
+          { to: 100, mode: 'off' },
+        ];
+      }
       if (params.has('narrow')) {
         // Two limits 5 % apart, to check the narrow range stays tappable.
         profiles[0].plan = [
