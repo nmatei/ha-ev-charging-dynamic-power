@@ -1,5 +1,5 @@
 vreau sa generezi o intergrare in home assistant care ar avea un configurator pentru a selecta modul in care incarc masina electrica in casa mea, avand un charger smart si smart meter (in cazul meu e shelly mono sau 3 phase).
-- am un exemplu cu un git configurat deja pentru ceva despre o masina (doar idei de setup), acest repo trebuie sa fie pushed pe acelasi github account (vezi exemplul pentru cum am deploit /Users/nmatei/Products/ha_volvo_visual_stats/.github/copilot-instructions.md)
+- am un exemplu cu un git configurat deja pentru ceva despre o masina (doar idei de setup), acest repo trebuie sa fie pushed pe acelasi github account (vezi exemplul pentru cum am deploit ha_volvo_visual_stats/.github/copilot-instructions.md)
 
 # requirements
 - trebuie sa am un configurator ca in docs/examples/image.png (luat de la V2C), unde utilizatorul poate pune rapid pe dashboard acest widget, in care va putea selecta multiple intervale pentru a incarca bateria. slider-ul ar fi bateria de la 0 la 100%, user-ul ar selecta un interval de procente, si va specifica in ce mod vrea sa se incarce masina in acel interval al bateriei. 
@@ -22,6 +22,6 @@ exemple
 - baterie masina - strict necesar
 - start/stop charging de la masina, daca e cazul atunci cand masina nu ar porni automat incarcarea daca cablul era deja acolo (mg_mg4_ev_urban_charging)
 - statia cu cati Amperi se incarca, si daca putem configura limita (number.v2c_trydan_charger_min_intensity sau ev_charger_curent_limit (de la top ac shelly)
-- pentru V2C in cazul real folosesc si switch.evse_192_168_68_121_dynamic_intensity_modulation
+- pentru V2C in cazul real folosesc si switch.evse_dynamic_intensity_modulation
 - verifica docs/yamls pentru exemple de configurari si automations existente
 
