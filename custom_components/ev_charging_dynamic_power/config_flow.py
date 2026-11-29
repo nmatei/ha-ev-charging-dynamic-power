@@ -25,6 +25,7 @@ from .const import (
     CHARGER_TYPES,
     CHARGER_V2C,
     CONF_CAR_CHARGING_SWITCH,
+    CONF_CHARGE_MODE_SELECT,
     CONF_CHARGER_ENTITY,
     CONF_CHARGER_POWER_ENTITY,
     CONF_CHARGER_SWITCH,
@@ -51,6 +52,7 @@ from .discovery import (
     discover_charger,
     discover_grid_meter,
     guess_charger_type,
+    with_discovered_defaults,
 )
 
 
@@ -74,6 +76,9 @@ def _entities_schema(charger_type: str, *, with_soc: bool) -> vol.Schema:
         fields[vol.Required(CONF_PAUSE_SWITCH)] = _entity("switch")
         fields[vol.Required(CONF_INTENSITY_NUMBER)] = _entity("number")
         fields[vol.Required(CONF_MIN_INTENSITY_NUMBER)] = _entity("number")
+        fields[vol.Optional(CONF_CHARGER_POWER_ENTITY)] = _entity(
+            "sensor", device_class="power"
+        )
         fields[vol.Optional(CONF_V2C_HOST)] = selector.TextSelector()
         fields[vol.Optional(CONF_V2C_SWAP_PV_MODES, default=False)] = (
             selector.BooleanSelector()
@@ -96,6 +101,7 @@ def _entities_schema(charger_type: str, *, with_soc: bool) -> vol.Schema:
             )
         )
 
+    fields[vol.Optional(CONF_CHARGE_MODE_SELECT)] = _entity("select")
     fields[vol.Optional(CONF_MAX_CURRENT)] = selector.NumberSelector(
         selector.NumberSelectorConfig(
             min=MIN_CURRENT,
@@ -213,7 +219,9 @@ class EvChargingOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        current = {**self.config_entry.data, **self.config_entry.options}
+        current = with_discovered_defaults(
+            self.hass, {**self.config_entry.data, **self.config_entry.options}
+        )
         schema = _entities_schema(current[CONF_CHARGER_TYPE], with_soc=True)
 
         if user_input is not None:

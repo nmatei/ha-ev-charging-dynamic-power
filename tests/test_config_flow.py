@@ -80,6 +80,12 @@ def add_v2c(hass):
     add("binary_sensor", "abc_ready", f"{p}_ready", translation_key="ready")
     add("binary_sensor", "abc_connected", f"{p}_connected",
         translation_key="connected", original_device_class="plug")
+    add("select", "abc_charge_mode", "outside_v2c_trydan_charger_charge_mode",
+        translation_key="charge_mode")
+    add("sensor", "abc_house_power", f"{p}_house_power",
+        translation_key="house_power", original_device_class="power")
+    add("sensor", "abc_charge_power", f"{p}_charge_power",
+        translation_key="charge_power", original_device_class="power")
 
 
 def add_top_ac(hass):
@@ -124,6 +130,8 @@ async def test_discovers_volvo_on_v2c(hass: HomeAssistant) -> None:
         "min_intensity_number": f"number.{p}_min_intensity",
         "intensity_number": f"number.{p}_intensity",
         "plug_entity": f"binary_sensor.{p}_connected",
+        "charge_mode_select": "select.outside_v2c_trydan_charger_charge_mode",
+        "charger_power_entity": f"sensor.{p}_charge_power",
     }
 
 
@@ -205,6 +213,7 @@ async def test_full_flow_prefills_detected_entities(
         "invert_grid": False,
         "phases": 3,
         "max_current": 16,
+        "charge_mode_select": None,
     }
     assert hass.states.get("sensor.mg_on_shelly_charging_mode") is not None
 
@@ -275,3 +284,48 @@ async def test_discovers_v2c_entities_by_name_when_keys_are_missing(
         "min_intensity_number": f"number.{p}_min_intensity",
         "intensity_number": f"number.{p}_intensity",
     }
+
+
+async def test_entries_older_than_a_setting_get_it_discovered(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    """An entry created before charge mode / charger power existed."""
+    add_v2c(hass)
+    p = "evse_192_168_68_121"
+    aioclient_mock.get("http://192.168.68.121/RealTimeData", json={"DynamicPowerMode": 2})
+    old = {
+        "soc_entity": "sensor.volvo_xc40_battery",
+        "charger_entity": f"switch.{p}_pause_session",
+        "charger_type": "v2c",
+        "plug_entity": f"binary_sensor.{p}_connected",
+        "dynamic_switch": f"switch.{p}_dynamic_intensity_modulation",
+        "pause_switch": f"switch.{p}_pause_session",
+        "intensity_number": f"number.{p}_intensity",
+        "min_intensity_number": f"number.{p}_min_intensity",
+        "v2c_host": "192.168.68.121",
+    }
+    entry = MockConfigEntry(domain=DOMAIN, title="Volvo", data=old)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    config = hass.data[DOMAIN][entry.entry_id].config
+    assert config["charge_mode_select"] == "select.outside_v2c_trydan_charger_charge_mode"
+    assert config["charger_power_entity"] == f"sensor.{p}_charge_power"
+    attrs = hass.states.get("sensor.volvo_charging_mode").attributes
+    assert attrs["charger_power_entity"] == f"sensor.{p}_charge_power"
+
+    # Once the user clears a field in the options, it stays cleared.
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested["charge_mode_select"] == "select.outside_v2c_trydan_charger_charge_mode"
+    suggested.pop("charge_mode_select")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], suggested)
+    await hass.async_block_till_done()
+    config = hass.data[DOMAIN][entry.entry_id].config
+    assert config["charge_mode_select"] is None
+    assert config["charger_power_entity"] == f"sensor.{p}_charge_power"

@@ -10,10 +10,14 @@ export interface Segment {
   mode: Mode;
   current?: number;
   min_current?: number;
+  /** Option of the charger's charge-mode select (e.g. single / three phase). */
+  charge_mode?: string;
 }
 
 export const MODES: Mode[] = ['fast', 'grid_pv', 'pv_min', 'pv_only', 'off'];
 export const MAX_SEGMENTS = 10;
+/** Narrowest range the card lets you make, in battery %: anything smaller is too small to tap. */
+export const MIN_WIDTH = 5;
 export const MIN_CURRENT = 6;
 export const MAX_CURRENT = 32;
 
@@ -29,16 +33,21 @@ function normalise(s: Segment): Segment {
   const out: Segment = { to: s.to, mode: s.mode };
   if (s.current != null) out.current = s.current;
   if (s.min_current != null) out.min_current = s.min_current;
+  if (s.charge_mode) out.charge_mode = s.charge_mode;
   return out;
 }
 
-/** Move the boundary that ends segment `index`, snapped to `step`, keeping both neighbours at least 1 % wide. */
+/**
+ * Move the boundary that ends segment `index`, snapped to `step`, keeping both
+ * neighbours at least MIN_WIDTH wide. A neighbour that is already narrower
+ * (a plan saved before the limit existed) gets widened by the first move.
+ */
 export function moveBoundary(plan: Segment[], index: number, percent: number, step: number): Segment[] {
   if (index < 0 || index >= plan.length - 1) return plan;
-  const low = segmentFrom(plan, index) + 1;
-  const high = plan[index + 1].to - 1;
+  const low = segmentFrom(plan, index) + MIN_WIDTH;
+  const high = plan[index + 1].to - MIN_WIDTH;
+  if (low > high) return plan; // the two neighbours together are under 2 x MIN_WIDTH
   let to = Math.round(percent / step) * step;
-  // Snapping must not swallow a neighbour narrower than one step.
   to = Math.min(high, Math.max(low, to));
   if (to === plan[index].to) return plan;
   const next = clonePlan(plan);
@@ -47,16 +56,16 @@ export function moveBoundary(plan: Segment[], index: number, percent: number, st
 }
 
 export function canSplit(plan: Segment[], index: number): boolean {
-  return plan.length < MAX_SEGMENTS && plan[index].to - segmentFrom(plan, index) >= 2;
+  return plan.length < MAX_SEGMENTS && plan[index].to - segmentFrom(plan, index) >= 2 * MIN_WIDTH;
 }
 
-/** Cut segment `index` in two halves with the same settings. */
+/** Cut segment `index` in two parts with the same settings, each at least MIN_WIDTH wide. */
 export function splitSegment(plan: Segment[], index: number, step: number): Segment[] {
   if (!canSplit(plan, index)) return plan;
   const from = segmentFrom(plan, index);
   const to = plan[index].to;
   let middle = Math.round((from + to) / 2 / step) * step;
-  if (middle <= from || middle >= to) middle = Math.round((from + to) / 2);
+  middle = Math.min(to - MIN_WIDTH, Math.max(from + MIN_WIDTH, middle));
   const next = clonePlan(plan);
   next.splice(index, 0, { ...plan[index], to: middle });
   return next;
@@ -78,6 +87,8 @@ export function setMode(plan: Segment[], index: number, mode: Mode): Segment[] {
   const segment: Segment = { to: old.to, mode };
   if (mode === 'pv_min') segment.min_current = old.min_current ?? MIN_CURRENT;
   if ((mode === 'fast' || mode === 'grid_pv') && old.current != null) segment.current = old.current;
+  // "No charging" only pauses the charger, so a charge mode means nothing there.
+  if (mode !== 'off' && old.charge_mode) segment.charge_mode = old.charge_mode;
   next[index] = segment;
   return next;
 }
@@ -102,5 +113,14 @@ export function setCurrent(plan: Segment[], index: number, raw: string): Segment
   } else {
     next[index][field] = Math.min(MAX_CURRENT, Math.max(MIN_CURRENT, value));
   }
+  return next;
+}
+
+/** Set the charger charge mode of a segment; an empty value leaves the charger as it is. */
+export function setChargeMode(plan: Segment[], index: number, value: string): Segment[] {
+  if (plan[index].mode === 'off') return plan;
+  const next = clonePlan(plan);
+  if (value) next[index].charge_mode = value;
+  else delete next[index].charge_mode;
   return next;
 }

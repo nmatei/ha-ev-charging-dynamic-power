@@ -39,6 +39,7 @@ class Segment:
     mode: str
     current: int | None = None  # fixed / maximum current (fast, grid_pv)
     min_current: int | None = None  # guaranteed current (pv_min)
+    charge_mode: str | None = None  # option of the charger's charge-mode select
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"to": self.to, "mode": self.mode}
@@ -46,6 +47,8 @@ class Segment:
             data["current"] = self.current
         if self.min_current is not None:
             data["min_current"] = self.min_current
+        if self.charge_mode is not None:
+            data["charge_mode"] = self.charge_mode
         return data
 
 
@@ -83,6 +86,15 @@ def _current(raw: dict[str, Any], key: str, index: int) -> int | None:
     return amps
 
 
+def _charge_mode(raw: dict[str, Any], index: int) -> str | None:
+    value = raw.get("charge_mode")
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > 50:
+        raise PlanError(f"Segment {index + 1}: charge_mode must be a short text")
+    return value
+
+
 def validate_plan(raw: Any) -> list[Segment]:
     """Turn user input into a list of segments, or raise PlanError."""
     if not isinstance(raw, list) or not raw:
@@ -111,6 +123,7 @@ def validate_plan(raw: Any) -> list[Segment]:
                 mode=mode,
                 current=_current(item, "current", index),
                 min_current=_current(item, "min_current", index),
+                charge_mode=_charge_mode(item, index),
             )
         )
         previous_to = to

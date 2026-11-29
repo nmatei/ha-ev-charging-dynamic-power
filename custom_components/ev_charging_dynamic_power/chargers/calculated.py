@@ -145,8 +145,11 @@ class CalculatedAdapter(ChargerAdapter):
 
         if mode == MODE_OFF:
             self._pv_running = False
+            self.last_error = None
             await self._stop()
             return
+
+        self.last_error = await self._apply_charge_mode(segment)
 
         if mode in (MODE_FAST, MODE_GRID_PV):
             self._pv_running = False
@@ -158,9 +161,7 @@ class CalculatedAdapter(ChargerAdapter):
 
         surplus = self._surplus_amps(now)
         if surplus is None:
-            self.last_error = "Grid power sensor unavailable"
-        else:
-            self.last_error = None
+            self.last_error = self.last_error or "Grid power sensor unavailable"
 
         if mode == MODE_PV_MIN:
             self._pv_running = True

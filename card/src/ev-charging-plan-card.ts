@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing, type TemplateResult } from 'lit';
+import { LitElement, html, css, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { fill, strings } from './i18n';
 import {
   MAX_CURRENT,
@@ -11,6 +11,7 @@ import {
   moveBoundary,
   samePlan,
   segmentFrom,
+  setChargeMode,
   setCurrent,
   setMode,
   splitSegment,
@@ -20,6 +21,9 @@ import {
 
 const DOMAIN = 'ev_charging_dynamic_power';
 const CARD = 'ev-charging-plan-card';
+const MAX_PROFILES = 8;
+/** Choices offered when activating a profile; 0 = no time limit. */
+const DURATIONS = [0, 1, 2, 4, 8, 12, 24];
 
 const ICONS: Record<Mode, string> = {
   fast: 'mdi:flash',
@@ -53,24 +57,42 @@ interface Hass {
   ): Promise<unknown>;
 }
 
+interface Profile {
+  id: string;
+  name: string;
+  plan: Segment[];
+}
+
+/** Which inline question, if any, is open under the profile tabs. */
+type Ask = 'duration' | 'add' | 'rename' | 'delete' | null;
+
 class EvChargingPlanCard extends LitElement {
   static properties = {
     hass: { attribute: false },
     _config: { state: true },
     _draft: { state: true },
     _selected: { state: true },
-    _saving: { state: true },
+    _view: { state: true },
+    _ask: { state: true },
+    _name: { state: true },
+    _busy: { state: true },
     _error: { state: true },
   };
 
   hass?: Hass;
   private _config: CardConfig = {};
-  /** Edited copy of the plan; null while showing the saved one. */
+  /** Edited copy of the viewed profile's plan; null while showing the saved one. */
   private _draft: Segment[] | null = null;
   private _selected: number | null = null;
-  private _saving = false;
+  /** Profile shown in the editor; null follows the active one. */
+  private _view: string | null = null;
+  private _ask: Ask = null;
+  private _name = '';
+  private _busy = false;
   private _error = '';
   private _dragging: number | null = null;
+  /** Name of a profile just added, to switch to once the entity reports it. */
+  private _pendingView: string | null = null;
 
   static getConfigElement(): HTMLElement {
     return document.createElement(`${CARD}-editor`);
@@ -87,14 +109,38 @@ class EvChargingPlanCard extends LitElement {
     this._config = { ...config };
     this._draft = null;
     this._selected = null;
+    this._view = null;
+    this._ask = null;
   }
 
   getCardSize(): number {
-    return this._selected === null ? 3 : 7;
+    return this._selected === null ? 4 : 8;
+  }
+
+  protected willUpdate(_changed: PropertyValues): void {
+    const profiles = this._profiles;
+    if (this._pendingView) {
+      const added = profiles.find((p) => p.name === this._pendingView);
+      if (added) {
+        this._view = added.id;
+        this._pendingView = null;
+      }
+    }
+    // The viewed profile was deleted (here or elsewhere): follow the active one.
+    if (this._view && !profiles.some((p) => p.id === this._view)) {
+      this._view = null;
+      this._draft = null;
+    }
+  }
+
+  // --- data ------------------------------------------------------------------
+
+  private get _lang(): string | undefined {
+    return this.hass?.locale?.language ?? this.hass?.language;
   }
 
   private get _t() {
-    return strings(this.hass?.locale?.language ?? this.hass?.language);
+    return strings(this._lang);
   }
 
   private get _step(): number {
@@ -106,9 +152,28 @@ class EvChargingPlanCard extends LitElement {
     return this._config.entity ? this.hass?.states[this._config.entity] : undefined;
   }
 
+  private get _profiles(): Profile[] {
+    const attrs = this._entity?.attributes;
+    if (Array.isArray(attrs?.profiles) && attrs.profiles.length) return attrs.profiles as Profile[];
+    // An integration version without profiles: one unnamed plan.
+    return Array.isArray(attrs?.plan) ? [{ id: '', name: '', plan: attrs.plan as Segment[] }] : [];
+  }
+
+  private get _activeId(): string {
+    return (this._entity?.attributes?.active_profile as string) ?? this._profiles[0]?.id ?? '';
+  }
+
+  private get _viewed(): Profile | undefined {
+    const id = this._view ?? this._activeId;
+    return this._profiles.find((p) => p.id === id) ?? this._profiles[0];
+  }
+
+  private get _viewingActive(): boolean {
+    return this._viewed?.id === this._activeId;
+  }
+
   private get _saved(): Segment[] {
-    const plan = this._entity?.attributes?.plan;
-    return Array.isArray(plan) ? (plan as Segment[]) : [];
+    return this._viewed?.plan ?? [];
   }
 
   private get _plan(): Segment[] {
@@ -122,6 +187,22 @@ class EvChargingPlanCard extends LitElement {
   private _edit(next: Segment[]): void {
     this._error = '';
     this._draft = samePlan(next, this._saved) ? null : next;
+  }
+
+  /** Call one of the integration's services on the card's entity. */
+  private async _call(service: string, data: Record<string, unknown>): Promise<boolean> {
+    if (!this.hass || !this._config.entity) return false;
+    this._busy = true;
+    this._error = '';
+    try {
+      await this.hass.callService(DOMAIN, service, data, { entity_id: this._config.entity });
+      return true;
+    } catch (err: any) {
+      this._error = err?.message ?? String(err);
+      return false;
+    } finally {
+      this._busy = false;
+    }
   }
 
   // --- dragging a boundary ---------------------------------------------------
@@ -185,27 +266,73 @@ class EvChargingPlanCard extends LitElement {
   }
 
   private async _save(): Promise<void> {
-    if (!this.hass || !this._draft || !this._config.entity) return;
-    this._saving = true;
+    const sent = this._draft;
+    const profile = this._viewed;
+    if (!sent || !profile) return;
+    const data: Record<string, unknown> = { plan: sent };
+    if (profile.id) data.profile = profile.id;
+    if (!(await this._call('set_plan', data))) return;
+    // Keep showing the draft until the entity reports the new plan.
+    const started = Date.now();
+    while (!samePlan(sent, this._saved) && Date.now() - started < 3000) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (this._draft === sent) this._draft = null;
+  }
+
+  // --- profile actions -------------------------------------------------------
+
+  private _viewProfile(id: string): void {
+    if (this._dirty) return; // tabs are disabled meanwhile; this is a backstop
+    this._view = id === this._activeId ? null : id;
+    this._draft = null;
+    this._selected = null;
+    this._ask = null;
     this._error = '';
-    try {
-      await this.hass.callService(
-        DOMAIN,
-        'set_plan',
-        { plan: this._draft },
-        { entity_id: this._config.entity },
-      );
-      // Keep showing the draft until the entity reports the new plan.
-      const sent = this._draft;
-      const started = Date.now();
-      while (!samePlan(sent, this._saved) && Date.now() - started < 3000) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  private _open(ask: Ask): void {
+    this._error = '';
+    this._ask = this._ask === ask ? null : ask;
+    this._name = ask === 'rename' ? (this._viewed?.name ?? '') : '';
+  }
+
+  private async _activate(hours: number): Promise<void> {
+    const profile = this._viewed;
+    if (!profile) return;
+    const data: Record<string, unknown> = { profile: profile.id };
+    if (hours > 0) data.hours = hours;
+    if (await this._call('select_profile', data)) {
+      this._ask = null;
+      this._view = null;
+    }
+  }
+
+  private async _keepActive(): Promise<void> {
+    await this._call('select_profile', { profile: this._activeId });
+  }
+
+  private async _submitName(event: Event): Promise<void> {
+    event.preventDefault();
+    const name = this._name.trim();
+    if (!name) return;
+    if (this._ask === 'add') {
+      if (await this._call('add_profile', { name })) {
+        this._pendingView = name.replace(/\s+/g, ' ');
+        this._selected = null;
+        this._ask = null;
       }
-      if (this._draft === sent) this._draft = null;
-    } catch (err: any) {
-      this._error = err?.message ?? String(err);
-    } finally {
-      this._saving = false;
+    } else if (this._ask === 'rename' && this._viewed) {
+      if (await this._call('rename_profile', { profile: this._viewed.id, name })) this._ask = null;
+    }
+  }
+
+  private async _removeProfile(): Promise<void> {
+    if (!this._viewed) return;
+    if (await this._call('remove_profile', { profile: this._viewed.id })) {
+      this._ask = null;
+      this._view = null;
+      this._selected = null;
     }
   }
 
@@ -226,7 +353,7 @@ class EvChargingPlanCard extends LitElement {
     const title =
       this._config.title ??
       String(entity.attributes.friendly_name ?? '').replace(/\s*(Charging mode|Mod de încărcare)$/i, '');
-    const active = entity.attributes.active_segment as number | null;
+    const active = this._viewingActive ? (entity.attributes.active_segment as number | null) : null;
     const state = entity.state as string;
     const stateLabel = (MODES as string[]).includes(state)
       ? t.mode[state as Mode]
@@ -244,6 +371,8 @@ class EvChargingPlanCard extends LitElement {
             <span>${stateLabel}</span>
           </div>
         </div>
+
+        ${this._renderProfiles()}
 
         <div class="bar-wrap">
           ${hasSoc
@@ -308,14 +437,183 @@ class EvChargingPlanCard extends LitElement {
         ${this._dirty
           ? html`<div class="footer">
               <span class="unsaved">${t.unsaved}</span>
-              <button class="btn" ?disabled=${this._saving} @click=${this._cancel}>${t.cancel}</button>
-              <button class="btn primary" ?disabled=${this._saving} @click=${this._save}>
-                ${this._saving ? t.saving : t.save}
+              <button class="btn" ?disabled=${this._busy} @click=${this._cancel}>${t.cancel}</button>
+              <button class="btn primary" ?disabled=${this._busy} @click=${this._save}>
+                ${this._busy ? t.saving : t.save}
               </button>
             </div>`
           : nothing}
       </ha-card>
     `;
+  }
+
+  private _renderProfiles(): TemplateResult | typeof nothing {
+    const t = this._t;
+    const profiles = this._profiles;
+    const viewed = this._viewed;
+    // An integration version without profiles reports a single unnamed plan.
+    if (!viewed || (profiles.length === 1 && !profiles[0].id)) return nothing;
+    const attrs = this._entity!.attributes;
+    const dirty = this._dirty;
+    const revertTo = profiles.find((p) => p.id === attrs.revert_to);
+
+    return html`
+      <div class="profiles">
+        <div class="tabs" role="tablist" aria-label=${t.profiles}>
+          ${profiles.map((profile) => {
+            const isActive = profile.id === this._activeId;
+            return html`<button
+              class="tab ${profile.id === viewed.id ? 'viewed' : ''}"
+              role="tab"
+              aria-selected=${profile.id === viewed.id}
+              ?disabled=${dirty && profile.id !== viewed.id}
+              title=${dirty && profile.id !== viewed.id ? t.save_first : profile.name}
+              @click=${() => this._viewProfile(profile.id)}
+            >
+              ${isActive ? html`<span class="live" title=${t.profile_active}></span>` : nothing}
+              <span class="tab-name">${profile.name}</span>
+              ${isActive ? html`<span class="tab-note">${t.profile_active}</span>` : nothing}
+            </button>`;
+          })}
+          <span class="tab-tools">
+            <button
+              class="icon-btn small"
+              aria-label=${t.rename_profile}
+              title=${t.rename_profile}
+              @click=${() => this._open('rename')}
+            >
+              <ha-icon icon="mdi:pencil-outline"></ha-icon>
+            </button>
+            <button
+              class="icon-btn small"
+              aria-label=${t.delete_profile}
+              title=${t.delete_profile}
+              ?disabled=${profiles.length <= 1}
+              @click=${() => this._open('delete')}
+            >
+              <ha-icon icon="mdi:trash-can-outline"></ha-icon>
+            </button>
+            <button
+              class="icon-btn small"
+              aria-label=${t.add_profile}
+              title=${dirty ? t.save_first : t.add_profile}
+              ?disabled=${dirty || profiles.length >= MAX_PROFILES}
+              @click=${() => this._open('add')}
+            >
+              <ha-icon icon="mdi:plus"></ha-icon>
+            </button>
+          </span>
+        </div>
+
+        ${revertTo && attrs.revert_at
+          ? html`<div class="notice">
+              <ha-icon icon="mdi:timer-outline"></ha-icon>
+              <span
+                >${fill(t.until, { time: this._formatTime(attrs.revert_at), name: revertTo.name })}</span
+              >
+              <button class="btn slim" ?disabled=${this._busy} @click=${this._keepActive}>${t.keep}</button>
+            </div>`
+          : nothing}
+        ${!this._viewingActive && this._ask !== 'duration'
+          ? html`<div class="notice">
+              <span>${fill(t.editing_inactive, { name: viewed.name })}</span>
+              <button
+                class="btn slim primary"
+                ?disabled=${dirty}
+                title=${dirty ? t.save_first : ''}
+                @click=${() => this._open('duration')}
+              >
+                ${t.activate}
+              </button>
+            </div>`
+          : nothing}
+        ${this._renderAsk(viewed)}
+      </div>
+    `;
+  }
+
+  private _renderAsk(viewed: Profile): TemplateResult | typeof nothing {
+    const t = this._t;
+    const close = html`<button class="btn slim" @click=${() => (this._ask = null)}>${t.cancel}</button>`;
+    if (this._ask === 'duration') {
+      return html`<div class="ask">
+        <div class="ask-text">${fill(t.activate_for, { name: viewed.name })}</div>
+        <div class="chips">
+          ${DURATIONS.map(
+            (hours) => html`<button
+              class="chip plain"
+              ?disabled=${this._busy}
+              @click=${() => this._activate(hours)}
+            >
+              ${hours ? fill(t.hours, { n: hours }) : t.forever}
+            </button>`,
+          )}
+          ${close}
+        </div>
+      </div>`;
+    }
+    if (this._ask === 'add' || this._ask === 'rename') {
+      const label = this._ask === 'add' ? t.add_profile : t.rename_profile;
+      return html`<form class="ask" @submit=${this._submitName}>
+        <label class="ask-text" for="profile-name">${label}</label>
+        <div class="row">
+          <input
+            id="profile-name"
+            class="text"
+            type="text"
+            maxlength="40"
+            placeholder=${t.profile_name}
+            .value=${this._name}
+            @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
+          />
+          <button class="btn slim primary" type="submit" ?disabled=${this._busy || !this._name.trim()}>
+            ${this._ask === 'add' ? t.add : t.rename}
+          </button>
+          ${close}
+        </div>
+      </form>`;
+    }
+    if (this._ask === 'delete') {
+      return html`<div class="ask">
+        <div class="ask-text">${fill(t.confirm_delete, { name: viewed.name })}</div>
+        <div class="row">
+          <button class="btn slim danger" ?disabled=${this._busy} @click=${this._removeProfile}>
+            ${t.delete_profile}
+          </button>
+          ${close}
+        </div>
+      </div>`;
+    }
+    return nothing;
+  }
+
+  protected updated(changed: PropertyValues): void {
+    // Put the cursor in the name field when it opens.
+    if (changed.has('_ask') && (this._ask === 'add' || this._ask === 'rename')) {
+      (this.renderRoot.querySelector('#profile-name') as HTMLInputElement | null)?.focus();
+    }
+  }
+
+  private _formatTime(iso: string): string {
+    const when = new Date(iso);
+    if (Number.isNaN(when.getTime())) return iso;
+    const sameDay = when.toDateString() === new Date().toDateString();
+    return when.toLocaleString(this._lang, {
+      ...(sameDay ? {} : { weekday: 'short' }),
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  /** Live charger power as "1.2 kW", or null when there is nothing to show. */
+  private _chargerPower(): string | null {
+    const id = this._entity?.attributes?.charger_power_entity as string | undefined;
+    const state = id ? this.hass?.states[id] : undefined;
+    if (!state) return null;
+    const value = Number(state.state);
+    if (state.state === '' || !Number.isFinite(value)) return null;
+    const kw = state.attributes?.unit_of_measurement === 'W' ? value / 1000 : value;
+    return `${kw.toLocaleString(this._lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kW`;
   }
 
   private _segmentLabel(segment: Segment): string {
@@ -330,6 +628,14 @@ class EvChargingPlanCard extends LitElement {
     const segment = plan[index];
     const from = segmentFrom(plan, index);
     const field = currentField(segment.mode);
+    const power = this._chargerPower();
+    const chargeModes = (this._entity?.attributes?.charge_mode_options as string[] | undefined) ?? [];
+    const showChargeMode = chargeModes.length > 0 && segment.mode !== 'off';
+    // Keep showing a saved value the charger no longer lists, so it is not lost silently.
+    const options =
+      segment.charge_mode && !chargeModes.includes(segment.charge_mode)
+        ? [...chargeModes, segment.charge_mode]
+        : chargeModes;
     return html`
       <div class="panel">
         <div class="panel-head">
@@ -340,6 +646,11 @@ class EvChargingPlanCard extends LitElement {
             <div class="range">${from}% – ${segment.to}%</div>
             <div class="sub">${t.mode[segment.mode]}</div>
           </div>
+          ${power
+            ? html`<div class="power" title=${t.charger_power} aria-label="${t.charger_power}: ${power}">
+                <ha-icon icon="mdi:ev-station"></ha-icon>${power}
+              </div>`
+            : nothing}
           <button class="icon-btn" aria-label=${t.close} title=${t.close} @click=${() => (this._selected = null)}>
             <ha-icon icon="mdi:close"></ha-icon>
           </button>
@@ -361,26 +672,44 @@ class EvChargingPlanCard extends LitElement {
         </div>
         <div class="help">${t.mode_help[segment.mode]}</div>
 
-        ${field
-          ? html`<label class="field">
-              <span class="label">${field === 'min_current' ? t.min_current : t.current}</span>
-              <input
-                type="number"
-                inputmode="numeric"
-                min=${MIN_CURRENT}
-                max=${MAX_CURRENT}
-                step="1"
-                placeholder=${field === 'current' ? t.current_placeholder : ''}
-                .value=${segment[field] != null ? String(segment[field]) : ''}
-                @change=${(e: Event) =>
-                  this._edit(setCurrent(plan, index, (e.target as HTMLInputElement).value))}
-              />
-              ${field === 'current'
-                ? html`<span class="help"
-                    >${fill(t.current_hint, { min: MIN_CURRENT, max: MAX_CURRENT })}</span
-                  >`
+        ${showChargeMode || field
+          ? html`<div class="fields">
+              ${showChargeMode
+                ? html`<label class="field">
+                    <span class="label">${t.charge_mode}</span>
+                    <select
+                      @change=${(e: Event) =>
+                        this._edit(setChargeMode(plan, index, (e.target as HTMLSelectElement).value))}
+                    >
+                      <option value="" ?selected=${!segment.charge_mode}>${t.charge_mode_keep}</option>
+                      ${options.map(
+                        (option) => html`<option value=${option} ?selected=${segment.charge_mode === option}>
+                          ${t.charge_mode_option[option] ?? option}
+                        </option>`,
+                      )}
+                    </select>
+                  </label>`
                 : nothing}
-            </label>`
+              ${field
+                ? html`<label class="field">
+                    <span class="label">${field === 'min_current' ? t.min_current : t.current}</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min=${MIN_CURRENT}
+                      max=${MAX_CURRENT}
+                      step="1"
+                      placeholder=${field === 'current' ? t.current_placeholder : ''}
+                      .value=${segment[field] != null ? String(segment[field]) : ''}
+                      @change=${(e: Event) =>
+                        this._edit(setCurrent(plan, index, (e.target as HTMLInputElement).value))}
+                    />
+                  </label>`
+                : nothing}
+            </div>`
+          : nothing}
+        ${field === 'current'
+          ? html`<span class="help">${fill(t.current_hint, { min: MIN_CURRENT, max: MAX_CURRENT })}</span>`
           : nothing}
 
         <div class="actions">
@@ -424,7 +753,7 @@ class EvChargingPlanCard extends LitElement {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px 12px;
-      margin-bottom: 30px;
+      margin-bottom: 12px;
     }
     .title {
       flex: 1 1 8em;
@@ -451,7 +780,8 @@ class EvChargingPlanCard extends LitElement {
     }
     .status ha-icon { --mdc-icon-size: 16px; }
 
-    .bar-wrap { position: relative; padding: 0 2px; }
+    /* Top margin leaves room for the battery label above the bar. */
+    .bar-wrap { position: relative; padding: 0 2px; margin-top: 30px; }
     .bar {
       position: relative;
       height: 56px;
@@ -642,7 +972,22 @@ class EvChargingPlanCard extends LitElement {
       background: color-mix(in srgb, var(--mode) 22%, transparent);
     }
     .help { display: block; margin-top: 8px; font-size: 0.82em; color: var(--secondary-text-color); }
-    .field { display: block; margin-top: 14px; }
+    .fields { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 14px; }
+    .field { display: block; }
+    input, select {
+      box-sizing: border-box;
+      height: 40px;
+    }
+    select {
+      min-width: 150px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--divider-color, #444);
+      font: inherit;
+      font-weight: 500;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, transparent);
+    }
     input {
       width: 110px;
       padding: 8px 10px;
@@ -694,6 +1039,75 @@ class EvChargingPlanCard extends LitElement {
     .unsaved { flex: 1; font-size: 0.85em; color: var(--secondary-text-color); }
     .error { margin-top: 12px; font-size: 0.9em; color: var(--error-color, #db4437); }
     .message { color: var(--secondary-text-color); }
+
+    /* Live charger power, top right of the range panel. */
+    .power {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.9em;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, transparent);
+      border: 1px solid var(--divider-color, #444);
+    }
+    .power ha-icon { --mdc-icon-size: 16px; }
+
+    /* Profiles */
+    .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--divider-color, #444);
+      font: inherit;
+      font-size: 0.88em;
+      font-weight: 500;
+      color: var(--secondary-text-color);
+      background: transparent;
+      cursor: pointer;
+    }
+    .tab.viewed {
+      color: var(--primary-text-color);
+      border-color: var(--primary-color, #03a9f4);
+      background: color-mix(in srgb, var(--primary-color, #03a9f4) 16%, transparent);
+    }
+    .tab:disabled { opacity: 0.45; cursor: default; }
+    .tab:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: 2px;
+    }
+    .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-note { font-size: 0.85em; font-weight: 400; opacity: 0.8; }
+    .live { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ev-pv-min); }
+    .tab-tools { display: inline-flex; gap: 2px; margin-left: auto; }
+    .icon-btn.small { width: 32px; height: 32px; background: transparent; }
+    .icon-btn.small ha-icon { --mdc-icon-size: 18px; }
+    .icon-btn:disabled { opacity: 0.35; cursor: default; }
+    .notice, .ask {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88em;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, transparent);
+    }
+    .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .notice > span { flex: 1 1 12em; }
+    .notice ha-icon { --mdc-icon-size: 18px; flex: none; }
+    .ask-text { display: block; margin-bottom: 8px; font-weight: 500; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn.slim { padding: 6px 12px; font-size: 0.95em; }
+    .chip.plain { padding: 6px 12px; }
+    .chip:disabled { opacity: 0.45; cursor: default; }
+    input.text { flex: 1 1 10em; width: auto; min-width: 0; font-weight: 500; font-size: 1em; }
   `;
 }
 

@@ -6,6 +6,7 @@ import {
   deleteSegment,
   moveBoundary,
   samePlan,
+  setChargeMode,
   setCurrent,
   setMode,
   splitSegment,
@@ -21,13 +22,28 @@ const plan = (): Segment[] => [
 ];
 const ends = (p: Segment[]) => p.map((s) => s.to);
 
-test('moving a boundary snaps to the step and never crosses a neighbour', () => {
+test('moving a boundary snaps to the step and keeps both neighbours at least 5 % wide', () => {
   assert.deepEqual(ends(moveBoundary(plan(), 0, 42.4, 5)), [40, 60, 80, 90, 100]);
   assert.deepEqual(ends(moveBoundary(plan(), 0, 43, 5)), [45, 60, 80, 90, 100]);
-  // Dragged far past the next boundary: stops 1 % before it.
-  assert.deepEqual(ends(moveBoundary(plan(), 0, 95, 5)), [59, 60, 80, 90, 100]);
-  assert.deepEqual(ends(moveBoundary(plan(), 1, -20, 5)), [30, 31, 80, 90, 100]);
-  assert.deepEqual(ends(moveBoundary(plan(), 0, -20, 5)), [1, 60, 80, 90, 100]);
+  // Dragged far past the next boundary: stops 5 % before it.
+  assert.deepEqual(ends(moveBoundary(plan(), 0, 95, 5)), [55, 60, 80, 90, 100]);
+  assert.deepEqual(ends(moveBoundary(plan(), 1, -20, 5)), [30, 35, 80, 90, 100]);
+  assert.deepEqual(ends(moveBoundary(plan(), 0, -20, 5)), [5, 60, 80, 90, 100]);
+  // A 1 % step still cannot make a range narrower than 5 %.
+  assert.deepEqual(ends(moveBoundary(plan(), 0, 58, 1)), [55, 60, 80, 90, 100]);
+});
+
+test('a range saved narrower than 5 % is widened by moving either of its limits', () => {
+  const narrow = (): Segment[] => [
+    { to: 45, mode: 'fast' },
+    { to: 46, mode: 'off' },
+    { to: 100, mode: 'pv_only' },
+  ];
+  assert.deepEqual(ends(moveBoundary(narrow(), 0, 45, 5)), [41, 46, 100]);
+  assert.deepEqual(ends(moveBoundary(narrow(), 1, 46, 5)), [45, 50, 100]);
+  // Squeezed between two limits with no room: nothing moves.
+  const stuck: Segment[] = [{ to: 4, mode: 'fast' }, { to: 8, mode: 'off' }, { to: 100, mode: 'fast' }];
+  assert.equal(moveBoundary(stuck, 0, 50, 5), stuck);
 });
 
 test('the end of the last segment cannot be moved, and no-ops keep identity', () => {
@@ -50,15 +66,18 @@ test('split cuts a segment in two with the same settings', () => {
   assert.deepEqual(next[2], { to: 60, mode: 'pv_min', min_current: 8 });
 });
 
-test('split of a narrow segment falls back to the plain middle', () => {
-  const narrow: Segment[] = [{ to: 2, mode: 'fast' }, { to: 100, mode: 'off' }];
-  assert.deepEqual(ends(splitSegment(narrow, 0, 5)), [1, 2, 100]);
-  const tiny: Segment[] = [{ to: 1, mode: 'fast' }, { to: 100, mode: 'off' }];
-  assert.equal(canSplit(tiny, 0), false);
-  assert.equal(splitSegment(tiny, 0, 5), tiny);
+test('split needs room for two 5 % ranges', () => {
+  const ten: Segment[] = [{ to: 10, mode: 'fast' }, { to: 100, mode: 'off' }];
+  assert.deepEqual(ends(splitSegment(ten, 0, 5)), [5, 10, 100]);
+  const nine: Segment[] = [{ to: 9, mode: 'fast' }, { to: 100, mode: 'off' }];
+  assert.equal(canSplit(nine, 0), false);
+  assert.equal(splitSegment(nine, 0, 5), nine);
+  // A coarse step cannot push the cut closer than 5 % to an edge.
+  const odd: Segment[] = [{ to: 12, mode: 'fast' }, { to: 100, mode: 'off' }];
+  assert.deepEqual(ends(splitSegment(odd, 0, 25)), [5, 12, 100]);
 });
 
-test('split stops at ten segments', () => {
+test('split stops at ten segments, none under 5 %', () => {
   let p: Segment[] = [{ to: 100, mode: 'off' }];
   for (let i = 0; i < 20; i++) {
     // Always split the widest one, as a user filling the bar would.
@@ -67,7 +86,7 @@ test('split stops at ten segments', () => {
   }
   assert.equal(p.length, 10);
   assert.equal(p[p.length - 1].to, 100);
-  assert.ok(p.every((s, i) => s.to > (i ? p[i - 1].to : 0)));
+  assert.ok(p.every((s, i) => s.to - (i ? p[i - 1].to : 0) >= 5));
 });
 
 test('delete hands the range to a neighbour and always ends at 100', () => {
@@ -104,4 +123,15 @@ test('samePlan ignores key order and undefined currents', () => {
   const b: Segment[] = [{ mode: 'fast', to: 100 }];
   assert.equal(samePlan(a, b), true);
   assert.equal(samePlan(plan(), moveBoundary(plan(), 0, 35, 5)), false);
+});
+
+test('charge mode is kept across modes except "no charging", and can be cleared', () => {
+  const p = setChargeMode(plan(), 1, 'threephasic');
+  assert.equal(p[1].charge_mode, 'threephasic');
+  assert.equal(setMode(p, 1, 'fast')[1].charge_mode, 'threephasic');
+  assert.equal('charge_mode' in setMode(p, 1, 'off')[1], false);
+  assert.equal('charge_mode' in setChargeMode(p, 1, '')[1], false);
+  const off = plan();
+  assert.equal(setChargeMode(off, 4, 'threephasic'), off);
+  assert.equal(samePlan(p, plan()), false);
 });

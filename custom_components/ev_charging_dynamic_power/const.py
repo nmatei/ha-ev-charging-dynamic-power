@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charging_dynamic_power"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
-PLATFORMS = ["sensor", "switch"]
+PLATFORMS = ["select", "sensor", "switch"]
 
 # --- config entry keys -------------------------------------------------------
 CONF_SOC_ENTITY = "soc_entity"
@@ -14,6 +14,9 @@ CONF_CHARGER_TYPE = "charger_type"
 CONF_CAR_CHARGING_SWITCH = "car_charging_switch"
 CONF_PLUG_ENTITY = "plug_entity"
 CONF_MAX_CURRENT = "max_current"
+# Optional select on the charger (e.g. V2C single / three phase) that a plan
+# segment may set.
+CONF_CHARGE_MODE_SELECT = "charge_mode_select"
 
 # V2C (native regulation)
 CONF_V2C_HOST = "v2c_host"
@@ -68,7 +71,18 @@ V2C_MODE_PV_MIN = 2
 V2C_MODE_PV_ONLY = 3
 
 SERVICE_SET_PLAN = "set_plan"
+SERVICE_SELECT_PROFILE = "select_profile"
+SERVICE_ADD_PROFILE = "add_profile"
+SERVICE_RENAME_PROFILE = "rename_profile"
+SERVICE_REMOVE_PROFILE = "remove_profile"
 ATTR_PLAN = "plan"
+ATTR_PROFILE = "profile"
+ATTR_PROFILES = "profiles"
+ATTR_NAME = "name"
+ATTR_HOURS = "hours"
+
+DEFAULT_PROFILE_NAME = "Default"
+MAX_PROFILES = 8
 
 CARD_FILENAME = "ev-charging-plan-card.js"
 CARD_URL = f"/{DOMAIN}/{CARD_FILENAME}"

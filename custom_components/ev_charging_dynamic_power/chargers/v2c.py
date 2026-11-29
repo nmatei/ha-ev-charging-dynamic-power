@@ -62,6 +62,7 @@ class V2CAdapter(ChargerAdapter):
         self._confirmed_mode: int | None = None
         self._confirmed_at = 0.0
         self._failed_at = 0.0
+        self._power_mode_error: str | None = None
 
     @property
     def charger_key(self) -> str:
@@ -86,8 +87,12 @@ class V2CAdapter(ChargerAdapter):
 
         if mode == MODE_OFF:
             self.target_current = 0
+            self.last_error = None
             await self._set_switch(self._pause, True)
             return
+
+        error = await self._apply_charge_mode(segment)
+        pv_mode = mode not in (MODE_FAST, MODE_GRID_PV)
 
         if mode in (MODE_FAST, MODE_GRID_PV):
             amps = self._max_current()
@@ -106,6 +111,7 @@ class V2CAdapter(ChargerAdapter):
             await self._set_switch(self._dynamic, True)
 
         await self._set_switch(self._pause, False)
+        self.last_error = error or (self._power_mode_error if pv_mode else None)
 
     # --- local HTTP API ------------------------------------------------------
 
@@ -144,11 +150,11 @@ class V2CAdapter(ChargerAdapter):
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             self._failed_at = now
             self._confirmed_mode = None
-            self.last_error = f"V2C dynamic power mode not set: {err}"
-            _LOGGER.warning("%s (%s)", self.last_error, self._host)
+            self._power_mode_error = f"V2C dynamic power mode not set: {err}"
+            _LOGGER.warning("%s (%s)", self._power_mode_error, self._host)
             return
 
         self._failed_at = 0.0
         self._confirmed_mode = wanted
         self._confirmed_at = now
-        self.last_error = None
+        self._power_mode_error = None

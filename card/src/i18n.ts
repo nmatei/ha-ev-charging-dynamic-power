@@ -29,6 +29,27 @@ interface Strings {
   editor_step: string;
   card_name: string;
   card_description: string;
+  charge_mode: string;
+  charge_mode_keep: string;
+  charge_mode_option: Record<string, string>;
+  charger_power: string;
+  profiles: string;
+  profile_active: string;
+  add_profile: string;
+  rename_profile: string;
+  delete_profile: string;
+  profile_name: string;
+  add: string;
+  rename: string;
+  confirm_delete: string;
+  activate: string;
+  activate_for: string;
+  forever: string;
+  hours: string;
+  until: string;
+  keep: string;
+  save_first: string;
+  editing_inactive: string;
 }
 
 const en: Strings = {
@@ -72,6 +93,27 @@ const en: Strings = {
   editor_step: 'Drag step (%)',
   card_name: 'EV Charging Plan',
   card_description: 'Choose how the car charges in each battery range.',
+  charge_mode: 'Charge mode',
+  charge_mode_keep: 'Leave as is',
+  charge_mode_option: { monophasic: 'Single-phase', threephasic: 'Three-phase', mixed: 'Mixed' },
+  charger_power: 'Charger power now',
+  profiles: 'Profiles',
+  profile_active: 'active',
+  add_profile: 'New profile',
+  rename_profile: 'Rename profile',
+  delete_profile: 'Delete profile',
+  profile_name: 'Profile name',
+  add: 'Add',
+  rename: 'Rename',
+  confirm_delete: 'Delete the profile “{name}”?',
+  activate: 'Activate',
+  activate_for: 'Activate “{name}” for:',
+  forever: 'Until I change it',
+  hours: '{n} h',
+  until: 'Active until {time}, then back to “{name}”.',
+  keep: 'Keep it active',
+  save_first: 'Save or cancel your changes first',
+  editing_inactive: 'You are editing “{name}”, which is not the active profile.',
 };
 
 const ro: Strings = {
@@ -115,6 +157,27 @@ const ro: Strings = {
   editor_step: 'Pas la tragere (%)',
   card_name: 'Plan de încărcare EV',
   card_description: 'Alege cum se încarcă mașina în fiecare interval al bateriei.',
+  charge_mode: 'Mod de încărcare',
+  charge_mode_keep: 'Nu schimba',
+  charge_mode_option: { monophasic: 'Monofazat', threephasic: 'Trifazat', mixed: 'Mixt' },
+  charger_power: 'Puterea stației acum',
+  profiles: 'Profile',
+  profile_active: 'activ',
+  add_profile: 'Profil nou',
+  rename_profile: 'Redenumește profilul',
+  delete_profile: 'Șterge profilul',
+  profile_name: 'Numele profilului',
+  add: 'Adaugă',
+  rename: 'Redenumește',
+  confirm_delete: 'Ștergi profilul „{name}”?',
+  activate: 'Activează',
+  activate_for: 'Activează „{name}” pentru:',
+  forever: 'Până îl schimb eu',
+  hours: '{n} h',
+  until: 'Activ până la {time}, apoi revine la „{name}”.',
+  keep: 'Păstrează-l activ',
+  save_first: 'Salvează sau anulează modificările mai întâi',
+  editing_inactive: 'Editezi „{name}”, care nu este profilul activ.',
 };
 
 const LANGUAGES: Record<string, Strings> = { en, ro };

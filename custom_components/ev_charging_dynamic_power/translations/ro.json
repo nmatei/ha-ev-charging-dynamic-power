@@ -33,17 +33,19 @@
           "grid_power_entity": "Putere rețea (smart meter)",
           "invert_grid": "Inversează semnul smart meter-ului",
           "phases": "Faze pe care încarcă mașina",
-          "max_current": "Curent maxim de încărcare"
+          "max_current": "Curent maxim de încărcare",
+          "charge_mode_select": "Selector mod de încărcare"
         },
         "data_description": {
           "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
           "v2c_host": "Folosită pentru a comuta stația între „PV + putere minimă” și „PV exclusiv”. Lasă gol pentru a păstra modul setat în aplicația V2C.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
-          "charger_power_entity": "Fără ea, se presupune că stația consumă exact curentul primit.",
+          "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
           "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
           "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
-          "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației."
+          "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației.",
+          "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei."
         }
       }
     }
@@ -68,17 +70,19 @@
           "grid_power_entity": "Putere rețea (smart meter)",
           "invert_grid": "Inversează semnul smart meter-ului",
           "phases": "Faze pe care încarcă mașina",
-          "max_current": "Curent maxim de încărcare"
+          "max_current": "Curent maxim de încărcare",
+          "charge_mode_select": "Selector mod de încărcare"
         },
         "data_description": {
           "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
           "v2c_host": "Folosită pentru a comuta stația între „PV + putere minimă” și „PV exclusiv”. Lasă gol pentru a păstra modul setat în aplicația V2C.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
-          "charger_power_entity": "Fără ea, se presupune că stația consumă exact curentul primit.",
+          "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
           "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
           "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
-          "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației."
+          "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației.",
+          "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei."
         }
       }
     }
@@ -100,6 +104,11 @@
     }
   },
   "entity": {
+    "select": {
+      "profile": {
+        "name": "Profil de încărcare"
+      }
+    },
     "sensor": {
       "charging_mode": {
         "name": "Mod de încărcare",
@@ -127,11 +136,67 @@
   "services": {
     "set_plan": {
       "name": "Setează planul de încărcare",
-      "description": "Înlocuiește planul de încărcare: segmente de nivel al bateriei, fiecare cu un mod de încărcare.",
+      "description": "Înlocuiește planul de încărcare al unui profil: segmente de nivel al bateriei, fiecare cu un mod de încărcare.",
       "fields": {
         "plan": {
           "name": "Plan",
-          "description": "Listă ordonată de segmente. Fiecare are „to” (procentul la care se termină; ultimul trebuie să fie 100), „mode” (fast, grid_pv, pv_min, pv_only, off) și opțional „current” sau „min_current” în amperi."
+          "description": "Listă ordonată de segmente. Fiecare are „to” (procentul la care se termină; ultimul trebuie să fie 100), „mode” (fast, grid_pv, pv_min, pv_only, off) și opțional „current” sau „min_current” în amperi și „charge_mode”."
+        },
+        "profile": {
+          "name": "Profil",
+          "description": "Numele sau id-ul profilului de modificat. Lasă gol pentru cel activ."
+        }
+      }
+    },
+    "select_profile": {
+      "name": "Alege profilul de încărcare",
+      "description": "Activează un profil, permanent sau pentru un număr de ore, după care revine profilul anterior.",
+      "fields": {
+        "profile": {
+          "name": "Profil",
+          "description": "Numele sau id-ul profilului de activat."
+        },
+        "hours": {
+          "name": "Ore",
+          "description": "Cât timp rămâne activ. Lasă gol pentru a-l păstra până la următoarea schimbare."
+        }
+      }
+    },
+    "add_profile": {
+      "name": "Adaugă profil de încărcare",
+      "description": "Creează un profil. Pornește ca o copie a planului activ dacă nu primește un plan.",
+      "fields": {
+        "name": {
+          "name": "Nume",
+          "description": "Numele noului profil."
+        },
+        "plan": {
+          "name": "Plan",
+          "description": "Plan opțional, în același format ca la „Setează planul de încărcare”."
+        }
+      }
+    },
+    "rename_profile": {
+      "name": "Redenumește profilul de încărcare",
+      "description": "Schimbă numele unui profil.",
+      "fields": {
+        "profile": {
+          "name": "Profil",
+          "description": "Numele sau id-ul profilului."
+        },
+        "name": {
+          "name": "Nume",
+          "description": "Noul nume."
+        }
+      }
+    },
+    "remove_profile": {
+      "name": "Șterge profilul de încărcare",
+      "description": "Șterge un profil. Ultimul profil rămas nu poate fi șters.",
+      "fields": {
+        "profile": {
+          "name": "Profil",
+          "description": "Numele sau id-ul profilului."
         }
       }
     }

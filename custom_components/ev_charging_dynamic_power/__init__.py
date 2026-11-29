@@ -13,6 +13,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CARD_FILENAME, CARD_URL, DOMAIN, PLATFORMS, VERSION
 from .controller import ChargingController
+from .discovery import with_discovered_defaults
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -34,7 +35,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Options (edited later) override the data given at creation.
-    controller = ChargingController(hass, entry, {**entry.data, **entry.options})
+    config = with_discovered_defaults(hass, {**entry.data, **entry.options})
+    controller = ChargingController(hass, entry, config)
     hass.data[DOMAIN][entry.entry_id] = controller
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await controller.async_start()

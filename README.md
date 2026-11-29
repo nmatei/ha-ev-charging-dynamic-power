@@ -70,9 +70,19 @@ Add the integration once per car + charger pair. When two pairs use the same cha
 
 Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair's *Charging mode* sensor. No separate card installation is needed.
 
-- Drag the limits between ranges (arrow keys also work; hold Shift for 1 % steps).
-- Tap a range to change its mode and current, split it, or delete it.
+- Drag the limits between ranges (arrow keys also work; hold Shift for 1 % steps). A range cannot be made narrower than 5 %.
+- Tap a range to change its mode and current, split it, or delete it. The panel also shows what the charger is drawing right now.
+- If the charger has a charge mode selector (single / three phase on a V2C), each range can set it; "Leave as is" keeps whatever the charger is on.
 - **Save** applies the plan immediately.
+
+### Profiles
+
+A profile is a complete plan with a name, for example an everyday "Safe & Eco" and a "Fast to 100" for the night before a trip. The tabs at the top of the card show them:
+
+- Tap a tab to view and edit that profile. Editing a profile does not activate it.
+- **+** adds a profile (a copy of the active plan to start from); the pencil renames and the bin deletes the one you are viewing.
+- **Activate** asks for how long: until you change it, or 1, 2, 4, 8, 12 or 24 hours. After a timed activation the previous profile comes back by itself. The end time is saved, so it survives a Home Assistant restart; if the time ran out while Home Assistant was off, the previous profile is restored at startup.
+- While a timed profile is running, the card shows when it ends and offers **Keep it active** to cancel the return.
 
 ```yaml
 type: custom:ev-charging-plan-card
@@ -89,7 +99,29 @@ Per car + charger pair:
 |---|---|
 | `sensor.<name>_charging_mode` | The mode being applied, or `unplugged` / `disabled` / `waiting`. Attributes hold the plan, the active range, and the last error. |
 | `sensor.<name>_target_current` | Current requested from the charger (unknown while a V2C regulates on its own). |
+| `select.<name>_charging_profile` | The active profile. Choosing one here activates it with no time limit. |
 | `switch.<name>_follow_charging_plan` | Turn off to make the integration leave the charger alone. |
+
+Actions, all targeting the *Charging mode* sensor:
+
+| Action | Data |
+|---|---|
+| `ev_charging_dynamic_power.set_plan` | `plan`, optional `profile` (defaults to the active one) |
+| `ev_charging_dynamic_power.select_profile` | `profile`, optional `hours` |
+| `ev_charging_dynamic_power.add_profile` | `name`, optional `plan` |
+| `ev_charging_dynamic_power.rename_profile` | `profile`, `name` |
+| `ev_charging_dynamic_power.remove_profile` | `profile` |
+
+`profile` is the profile's name. For example, to charge fast for the next four hours and then return to the usual plan:
+
+```yaml
+action: ev_charging_dynamic_power.select_profile
+target:
+  entity_id: sensor.volvo_on_v2c_charging_mode
+data:
+  profile: Fast to 100
+  hours: 4
+```
 
 The plan can also be set from an automation:
 
@@ -104,7 +136,7 @@ data:
     - { to: 100, mode: "off" }
 ```
 
-Each range ends at `to` and starts where the previous one ends; the last must end at 100. Modes: `fast`, `grid_pv`, `pv_min`, `pv_only`, `off`. Optional `current` (fast, grid_pv) and `min_current` (pv_min) are in amps, 6–32.
+Each range ends at `to` and starts where the previous one ends; the last must end at 100. Modes: `fast`, `grid_pv`, `pv_min`, `pv_only`, `off`. Optional `current` (fast, grid_pv) and `min_current` (pv_min) are in amps, 6–32. Optional `charge_mode` is one of the options of the charger's charge mode selector.
 
 ## Behaviour worth knowing
 

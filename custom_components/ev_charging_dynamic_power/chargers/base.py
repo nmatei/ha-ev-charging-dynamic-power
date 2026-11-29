@@ -16,6 +16,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
+from ..const import CONF_CHARGE_MODE_SELECT, MODE_OFF
 from ..plan import Segment
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,6 +74,29 @@ class ChargerAdapter(ABC):
         """Forget regulation state (car unplugged or instance disabled)."""
         self.target_current = None
         self.wants_charging = False
+
+    async def _apply_charge_mode(self, segment: Segment) -> str | None:
+        """Set the charger's charge-mode select if the segment asks for one.
+
+        Returns a message when the segment asks for something impossible.
+        """
+        entity_id = self.config.get(CONF_CHARGE_MODE_SELECT)
+        wanted = segment.charge_mode
+        if not entity_id or not wanted or segment.mode == MODE_OFF:
+            return None
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, wanted):
+            return None
+        if wanted not in (state.attributes.get("options") or []):
+            return f"Charge mode {wanted!r} is not offered by {entity_id}"
+        _LOGGER.debug("%s -> %s", entity_id, wanted)
+        await self.hass.services.async_call(
+            "select",
+            "select_option",
+            {ATTR_ENTITY_ID: entity_id, "option": wanted},
+            blocking=True,
+        )
+        return None
 
     # --- helpers -------------------------------------------------------------
 

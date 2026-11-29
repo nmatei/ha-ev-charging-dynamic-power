@@ -68,6 +68,10 @@
         'mdi:close': '✕',
         'mdi:arrow-split-vertical': '⇹',
         'mdi:trash-can-outline': '🗑',
+        'mdi:pencil-outline': '✎',
+        'mdi:plus': '+',
+        'mdi:timer-outline': '⏱',
+        'mdi:ev-station': '⛽',
       };
       customElements.define(
         'ha-icon',
@@ -86,13 +90,29 @@
 
       const params = new URLSearchParams(location.search);
       const ENTITY = 'sensor.volvo_on_v2c_charging_mode';
-      let plan = [
-        { to: 30, mode: 'fast' },
-        { to: 60, mode: 'pv_min', min_current: 8 },
-        { to: 80, mode: 'pv_min', min_current: 6 },
-        { to: 90, mode: 'pv_only' },
-        { to: 100, mode: 'off' },
+      const POWER = 'sensor.evse_charge_power';
+      // A small in-page imitation of the integration: profiles, a timed
+      // activation and the services the card calls.
+      let profiles = [
+        {
+          id: 'default',
+          name: 'Safe & Eco',
+          plan: [
+            { to: 30, mode: 'fast' },
+            { to: 60, mode: 'pv_min', min_current: 8, charge_mode: 'monophasic' },
+            { to: 80, mode: 'pv_min', min_current: 6 },
+            { to: 90, mode: 'pv_only' },
+            { to: 100, mode: 'off' },
+          ],
+        },
+        { id: 'fast100', name: 'Fast to 100', plan: [{ to: 100, mode: 'fast' }] },
       ];
+      let activeId = 'default';
+      let revert = null; // { to, at }
+      if (params.has('timed')) {
+        activeId = 'fast100';
+        revert = { to: 'default', at: new Date(Date.now() + 4 * 3600e3).toISOString() };
+      }
       let soc = Number(params.get('soc') ?? 47);
       let language = params.get('lang') ?? 'en';
       if (params.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
@@ -102,27 +122,65 @@
       card.setConfig({ entity: ENTITY });
       document.getElementById('host').append(card);
 
+      const find = (ref) => {
+        const found = profiles.find((p) => p.id === ref || p.name.toLowerCase() === String(ref).toLowerCase());
+        if (!found) throw new Error(`Unknown charging profile: ${ref}`);
+        return found;
+      };
+      const SERVICES = {
+        set_plan: (d) => ((d.profile ? find(d.profile) : find(activeId)).plan = d.plan),
+        add_profile: (d) => {
+          const name = d.name.trim().replace(/\s+/g, ' ');
+          if (profiles.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+            throw new Error(`A profile named '${name}' already exists`);
+          profiles.push({ id: Math.random().toString(16).slice(2, 10), name, plan: structuredClone(find(activeId).plan) });
+        },
+        rename_profile: (d) => (find(d.profile).name = d.name.trim()),
+        remove_profile: (d) => {
+          const target = find(d.profile);
+          profiles = profiles.filter((p) => p !== target);
+          if (target.id === activeId) activeId = profiles[0].id;
+          revert = null;
+        },
+        select_profile: (d) => {
+          const target = find(d.profile);
+          const base = revert?.to ?? activeId;
+          revert = d.hours && base !== target.id
+            ? { to: base, at: new Date(Date.now() + d.hours * 3600e3).toISOString() }
+            : null;
+          activeId = target.id;
+        },
+      };
+
       function push() {
+        const plan = find(activeId).plan;
         const index = plan.findIndex((s) => soc < s.to);
         const active = index === -1 ? plan.length - 1 : index;
         card.hass = {
           language,
           states: {
+            [POWER]: { state: params.get('power') ?? '1.24', attributes: { unit_of_measurement: 'kW' } },
             [ENTITY]: {
               state: plan[active].mode,
               attributes: {
                 friendly_name: 'Volvo on V2C Charging mode',
                 plan,
+                profiles,
+                active_profile: activeId,
+                revert_to: revert?.to ?? null,
+                revert_at: revert?.at ?? null,
                 active_segment: active,
                 battery_level: soc,
+                charger_power_entity: POWER,
+                charge_mode_options: params.has('nomodes') ? [] : ['mixed', 'monophasic', 'threephasic'],
               },
             },
           },
           async callService(domain, service, data, target) {
             document.getElementById('log').textContent =
               `${domain}.${service}\n` + JSON.stringify({ data, target }, null, 2);
-            await new Promise((r) => setTimeout(r, 300));
-            plan = data.plan;
+            await new Promise((r) => setTimeout(r, 200));
+            SERVICES[service](data);
             push();
           },
         };
@@ -143,15 +201,26 @@
         push();
       });
 
-      // ?select=N opens a segment's panel, ?mode=X then changes it: lets a
-      // headless screenshot show the editing states.
+      // URL parameters drive the card into a state, so a headless screenshot
+      // can show it: ?tab=N views a profile, ?click=<css selector> presses
+      // something, ?select=N opens a range, ?mode=X changes its mode.
+      const root = card.shadowRoot;
       await card.updateComplete;
+      if (params.has('tab')) {
+        root.querySelectorAll('.tab')[Number(params.get('tab'))].click();
+        await card.updateComplete;
+      }
+      for (const selector of params.getAll('click')) {
+        root.querySelector(selector).click();
+        await new Promise((r) => setTimeout(r, 350));
+        await card.updateComplete;
+      }
       if (params.has('select')) {
-        card.shadowRoot.querySelectorAll('.segment')[Number(params.get('select'))].click();
+        root.querySelectorAll('.segment')[Number(params.get('select'))].click();
         await card.updateComplete;
       }
       if (params.has('mode')) {
-        card.shadowRoot.querySelector(`.chip[data-mode="${params.get('mode')}"]`).click();
+        root.querySelector(`.chip[data-mode="${params.get('mode')}"]`).click();
         await card.updateComplete;
       }
       document.body.dataset.ready = '1';

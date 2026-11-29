@@ -19,6 +19,9 @@ from .const import (
     CHARGER_SHELLY_TOP_AC,
     CHARGER_V2C,
     CONF_CAR_CHARGING_SWITCH,
+    CONF_CHARGE_MODE_SELECT,
+    CONF_CHARGER_ENTITY,
+    CONF_CHARGER_TYPE,
     CONF_CHARGER_POWER_ENTITY,
     CONF_CHARGER_SWITCH,
     CONF_CURRENT_NUMBER,
@@ -202,6 +205,27 @@ def discover_charger(
                 device_class="plug",
             ),
         )
+        put(
+            CONF_CHARGE_MODE_SELECT,
+            _find(
+                pool,
+                "select",
+                translation_keys=("charge_mode",),
+                uid_suffixes=("_charge_mode",),
+                id_suffixes=("_charge_mode",),
+            ),
+        )
+        # Not by device class: house and solar power are power sensors too.
+        put(
+            CONF_CHARGER_POWER_ENTITY,
+            _find(
+                pool,
+                "sensor",
+                translation_keys=("charge_power",),
+                uid_suffixes=("_charge_power",),
+                id_suffixes=("_charge_power",),
+            ),
+        )
         return found
 
     # Shelly TOP AC / generic: a current limit number + start/stop switch.
@@ -260,3 +284,22 @@ def discover_grid_meter(hass: HomeAssistant) -> dict[str, Any]:
             if (entry.unique_id or "").endswith(suffix):
                 return {CONF_GRID_POWER_ENTITY: entry.entity_id}
     return {}
+
+
+# Settings added after the first release. Entries created before them do not
+# have the key at all, so they get the discovered entity; an entry where the
+# user cleared the field has the key set to None and is left alone.
+LATER_ADDED_KEYS = (CONF_CHARGE_MODE_SELECT, CONF_CHARGER_POWER_ENTITY)
+
+
+def with_discovered_defaults(
+    hass: HomeAssistant, config: dict[str, Any]
+) -> dict[str, Any]:
+    """Config completed with entities for settings it predates."""
+    missing = [key for key in LATER_ADDED_KEYS if key not in config]
+    if not missing or not config.get(CONF_CHARGER_ENTITY):
+        return config
+    found = discover_charger(
+        hass, config[CONF_CHARGER_ENTITY], config.get(CONF_CHARGER_TYPE, "")
+    )
+    return {**config, **{key: found[key] for key in missing if key in found}}

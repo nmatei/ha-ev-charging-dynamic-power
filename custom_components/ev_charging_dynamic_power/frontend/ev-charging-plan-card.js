@@ -1,79 +1,186 @@
-const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,i=Symbol(),s=new WeakMap;let r=class{constructor(t,e,s){if(this._$cssResult$=!0,s!==i)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o;const i=this.t;if(e&&void 0===t){const e=void 0!==i&&1===i.length;e&&(t=s.get(i)),void 0===t&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),e&&s.set(i,t))}return t}toString(){return this.cssText}};const n=e?t=>t:t=>t instanceof CSSStyleSheet?(t=>{let e="";for(const i of t.cssRules)e+=i.cssText;return(t=>new r("string"==typeof t?t:t+"",void 0,i))(e)})(t):t,{is:o,defineProperty:a,getOwnPropertyDescriptor:l,getOwnPropertyNames:c,getOwnPropertySymbols:d,getPrototypeOf:h}=Object,p=globalThis,u=p.trustedTypes,m=u?u.emptyScript:"",g=p.reactiveElementPolyfillSupport,_=(t,e)=>t,f={toAttribute(t,e){switch(e){case Boolean:t=t?m:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t)}return t},fromAttribute(t,e){let i=t;switch(e){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t)}catch(t){i=null}}return i}},v=(t,e)=>!o(t,e),$={attribute:!0,type:String,converter:f,reflect:!1,useDefault:!1,hasChanged:v};Symbol.metadata??=Symbol("metadata"),p.litPropertyMetadata??=new WeakMap;let b=class extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,e=$){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(t)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(t,e),!e.noAccessor){const i=Symbol(),s=this.getPropertyDescriptor(t,i,e);void 0!==s&&a(this.prototype,t,s)}}static getPropertyDescriptor(t,e,i){const{get:s,set:r}=l(this.prototype,t)??{get(){return this[e]},set(t){this[e]=t}};return{get:s,set(e){const n=s?.call(this);r?.call(this,e),this.requestUpdate(t,n,i)},configurable:!0,enumerable:!0}}static getPropertyOptions(t){return this.elementProperties.get(t)??$}static _$Ei(){if(this.hasOwnProperty(_("elementProperties")))return;const t=h(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties)}static finalize(){if(this.hasOwnProperty(_("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(_("properties"))){const t=this.properties,e=[...c(t),...d(t)];for(const i of e)this.createProperty(i,t[i])}const t=this[Symbol.metadata];if(null!==t){const e=litPropertyMetadata.get(t);if(void 0!==e)for(const[t,i]of e)this.elementProperties.set(t,i)}this._$Eh=new Map;for(const[t,e]of this.elementProperties){const i=this._$Eu(t,e);void 0!==i&&this._$Eh.set(i,t)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(t){const e=[];if(Array.isArray(t)){const i=new Set(t.flat(1/0).reverse());for(const t of i)e.unshift(n(t))}else void 0!==t&&e.push(n(t));return e}static _$Eu(t,e){const i=e.attribute;return!1===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this))}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.()}removeController(t){this._$EO?.delete(t)}_$E_(){const t=new Map,e=this.constructor.elementProperties;for(const i of e.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t)}createRenderRoot(){const i=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return((i,s)=>{if(e)i.adoptedStyleSheets=s.map(t=>t instanceof CSSStyleSheet?t:t.styleSheet);else for(const e of s){const s=document.createElement("style"),r=t.litNonce;void 0!==r&&s.setAttribute("nonce",r),s.textContent=e.cssText,i.appendChild(s)}})(i,this.constructor.elementStyles),i}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(t=>t.hostConnected?.())}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.())}attributeChangedCallback(t,e,i){this._$AK(t,i)}_$ET(t,e){const i=this.constructor.elementProperties.get(t),s=this.constructor._$Eu(t,i);if(void 0!==s&&!0===i.reflect){const r=(void 0!==i.converter?.toAttribute?i.converter:f).toAttribute(e,i.type);this._$Em=t,null==r?this.removeAttribute(s):this.setAttribute(s,r),this._$Em=null}}_$AK(t,e){const i=this.constructor,s=i._$Eh.get(t);if(void 0!==s&&this._$Em!==s){const t=i.getPropertyOptions(s),r="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:f;this._$Em=s;const n=r.fromAttribute(e,t.type);this[s]=n??this._$Ej?.get(s)??n,this._$Em=null}}requestUpdate(t,e,i,s=!1,r){if(void 0!==t){const n=this.constructor;if(!1===s&&(r=this[t]),i??=n.getPropertyOptions(t),!((i.hasChanged??v)(r,e)||i.useDefault&&i.reflect&&r===this._$Ej?.get(t)&&!this.hasAttribute(n._$Eu(t,i))))return;this.C(t,e,i)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(t,e,{useDefault:i,reflect:s,wrapped:r},n){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,n??e??this[t]),!0!==r||void 0!==n)||(this._$AL.has(t)||(this.hasUpdated||i||(e=void 0),this._$AL.set(t,e)),!0===s&&this._$Em!==t&&(this._$Eq??=new Set).add(t))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(t){Promise.reject(t)}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,e]of this._$Ep)this[t]=e;this._$Ep=void 0}const t=this.constructor.elementProperties;if(t.size>0)for(const[e,i]of t){const{wrapped:t}=i,s=this[e];!0!==t||this._$AL.has(e)||void 0===s||this.C(e,void 0,i,s)}}let t=!1;const e=this._$AL;try{t=this.shouldUpdate(e),t?(this.willUpdate(e),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(e)):this._$EM()}catch(e){throw t=!1,this._$EM(),e}t&&this._$AE(e)}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(t)),this.updated(t)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return!0}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM()}updated(t){}firstUpdated(t){}};b.elementStyles=[],b.shadowRootOptions={mode:"open"},b[_("elementProperties")]=new Map,b[_("finalized")]=new Map,g?.({ReactiveElement:b}),(p.reactiveElementVersions??=[]).push("2.1.2");const y=globalThis,x=t=>t,A=y.trustedTypes,w=A?A.createPolicy("lit-html",{createHTML:t=>t}):void 0,E="$lit$",S=`lit$${Math.random().toFixed(9).slice(2)}$`,C="?"+S,P=`<${C}>`,k=document,M=()=>k.createComment(""),U=t=>null===t||"object"!=typeof t&&"function"!=typeof t,z=Array.isArray,N="[ \t\n\f\r]",O=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,T=/-->/g,R=/>/g,H=RegExp(`>|${N}(?:([^\\s"'>=/]+)(${N}*=${N}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),D=/'/g,V=/"/g,j=/^(?:script|style|textarea|title)$/i,L=(t=>(e,...i)=>({_$litType$:t,strings:e,values:i}))(1),B=Symbol.for("lit-noChange"),I=Symbol.for("lit-nothing"),W=new WeakMap,F=k.createTreeWalker(k,129);function q(t,e){if(!z(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==w?w.createHTML(e):e}const K=(t,e)=>{const i=t.length-1,s=[];let r,n=2===e?"<svg>":3===e?"<math>":"",o=O;for(let e=0;e<i;e++){const i=t[e];let a,l,c=-1,d=0;for(;d<i.length&&(o.lastIndex=d,l=o.exec(i),null!==l);)d=o.lastIndex,o===O?"!--"===l[1]?o=T:void 0!==l[1]?o=R:void 0!==l[2]?(j.test(l[2])&&(r=RegExp("</"+l[2],"g")),o=H):void 0!==l[3]&&(o=H):o===H?">"===l[0]?(o=r??O,c=-1):void 0===l[1]?c=-2:(c=o.lastIndex-l[2].length,a=l[1],o=void 0===l[3]?H:'"'===l[3]?V:D):o===V||o===D?o=H:o===T||o===R?o=O:(o=H,r=void 0);const h=o===H&&t[e+1].startsWith("/>")?" ":"";n+=o===O?i+P:c>=0?(s.push(a),i.slice(0,c)+E+i.slice(c)+S+h):i+S+(-2===c?e:h)}return[q(t,n+(t[i]||"<?>")+(2===e?"</svg>":3===e?"</math>":"")),s]};class J{constructor({strings:t,_$litType$:e},i){let s;this.parts=[];let r=0,n=0;const o=t.length-1,a=this.parts,[l,c]=K(t,e);if(this.el=J.createElement(l,i),F.currentNode=this.el.content,2===e||3===e){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes)}for(;null!==(s=F.nextNode())&&a.length<o;){if(1===s.nodeType){if(s.hasAttributes())for(const t of s.getAttributeNames())if(t.endsWith(E)){const e=c[n++],i=s.getAttribute(t).split(S),o=/([.?@])?(.*)/.exec(e);a.push({type:1,index:r,name:o[2],strings:i,ctor:"."===o[1]?Y:"?"===o[1]?tt:"@"===o[1]?et:Q}),s.removeAttribute(t)}else t.startsWith(S)&&(a.push({type:6,index:r}),s.removeAttribute(t));if(j.test(s.tagName)){const t=s.textContent.split(S),e=t.length-1;if(e>0){s.textContent=A?A.emptyScript:"";for(let i=0;i<e;i++)s.append(t[i],M()),F.nextNode(),a.push({type:2,index:++r});s.append(t[e],M())}}}else if(8===s.nodeType)if(s.data===C)a.push({type:2,index:r});else{let t=-1;for(;-1!==(t=s.data.indexOf(S,t+1));)a.push({type:7,index:r}),t+=S.length-1}r++}}static createElement(t,e){const i=k.createElement("template");return i.innerHTML=t,i}}function X(t,e,i=t,s){if(e===B)return e;let r=void 0!==s?i._$Co?.[s]:i._$Cl;const n=U(e)?void 0:e._$litDirective$;return r?.constructor!==n&&(r?._$AO?.(!1),void 0===n?r=void 0:(r=new n(t),r._$AT(t,i,s)),void 0!==s?(i._$Co??=[])[s]=r:i._$Cl=r),void 0!==r&&(e=X(t,r._$AS(t,e.values),r,s)),e}class G{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:e},parts:i}=this._$AD,s=(t?.creationScope??k).importNode(e,!0);F.currentNode=s;let r=F.nextNode(),n=0,o=0,a=i[0];for(;void 0!==a;){if(n===a.index){let e;2===a.type?e=new Z(r,r.nextSibling,this,t):1===a.type?e=new a.ctor(r,a.name,a.strings,this,t):6===a.type&&(e=new it(r,this,t)),this._$AV.push(e),a=i[++o]}n!==a?.index&&(r=F.nextNode(),n++)}return F.currentNode=k,s}p(t){let e=0;for(const i of this._$AV)void 0!==i&&(void 0!==i.strings?(i._$AI(t,i,e),e+=i.strings.length-2):i._$AI(t[e])),e++}}class Z{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,i,s){this.type=2,this._$AH=I,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=i,this.options=s,this._$Cv=s?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode;const e=this._$AM;return void 0!==e&&11===t?.nodeType&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=X(this,t,e),U(t)?t===I||null==t||""===t?(this._$AH!==I&&this._$AR(),this._$AH=I):t!==this._$AH&&t!==B&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):(t=>z(t)||"function"==typeof t?.[Symbol.iterator])(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==I&&U(this._$AH)?this._$AA.nextSibling.data=t:this.T(k.createTextNode(t)),this._$AH=t}$(t){const{values:e,_$litType$:i}=t,s="number"==typeof i?this._$AC(t):(void 0===i.el&&(i.el=J.createElement(q(i.h,i.h[0]),this.options)),i);if(this._$AH?._$AD===s)this._$AH.p(e);else{const t=new G(s,this),i=t.u(this.options);t.p(e),this.T(i),this._$AH=t}}_$AC(t){let e=W.get(t.strings);return void 0===e&&W.set(t.strings,e=new J(t)),e}k(t){z(this._$AH)||(this._$AH=[],this._$AR());const e=this._$AH;let i,s=0;for(const r of t)s===e.length?e.push(i=new Z(this.O(M()),this.O(M()),this,this.options)):i=e[s],i._$AI(r),s++;s<e.length&&(this._$AR(i&&i._$AB.nextSibling,s),e.length=s)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){const e=x(t).nextSibling;x(t).remove(),t=e}}setConnected(t){void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t))}}class Q{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,i,s,r){this.type=1,this._$AH=I,this._$AN=void 0,this.element=t,this.name=e,this._$AM=s,this.options=r,i.length>2||""!==i[0]||""!==i[1]?(this._$AH=Array(i.length-1).fill(new String),this.strings=i):this._$AH=I}_$AI(t,e=this,i,s){const r=this.strings;let n=!1;if(void 0===r)t=X(this,t,e,0),n=!U(t)||t!==this._$AH&&t!==B,n&&(this._$AH=t);else{const s=t;let o,a;for(t=r[0],o=0;o<r.length-1;o++)a=X(this,s[i+o],e,o),a===B&&(a=this._$AH[o]),n||=!U(a)||a!==this._$AH[o],a===I?t=I:t!==I&&(t+=(a??"")+r[o+1]),this._$AH[o]=a}n&&!s&&this.j(t)}j(t){t===I?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}}class Y extends Q{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===I?void 0:t}}class tt extends Q{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==I)}}class et extends Q{constructor(t,e,i,s,r){super(t,e,i,s,r),this.type=5}_$AI(t,e=this){if((t=X(this,t,e,0)??I)===B)return;const i=this._$AH,s=t===I&&i!==I||t.capture!==i.capture||t.once!==i.once||t.passive!==i.passive,r=t!==I&&(i===I||s);s&&this.element.removeEventListener(this.name,this,i),r&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}}class it{constructor(t,e,i){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=i}get _$AU(){return this._$AM._$AU}_$AI(t){X(this,t)}}const st=y.litHtmlPolyfillSupport;st?.(J,Z),(y.litHtmlVersions??=[]).push("3.3.3");const rt=globalThis;class nt extends b{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=((t,e,i)=>{const s=i?.renderBefore??e;let r=s._$litPart$;if(void 0===r){const t=i?.renderBefore??null;s._$litPart$=r=new Z(e.insertBefore(M(),t),t,void 0,i??{})}return r._$AI(t),r})(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return B}}nt._$litElement$=!0,nt.finalized=!0,rt.litElementHydrateSupport?.({LitElement:nt});const ot=rt.litElementPolyfillSupport;ot?.({LitElement:nt}),(rt.litElementVersions??=[]).push("4.2.2");const at={mode:{fast:"Fast charge",grid_pv:"Grid + PV",pv_min:"PV + minimum power",pv_only:"PV exclusive",off:"No charging"},mode_short:{fast:"Fast",grid_pv:"Grid + PV",pv_min:"PV + min",pv_only:"PV only",off:"Off"},mode_help:{fast:"Charges at full power, from the grid if needed.",grid_pv:"Charges at a fixed current, combining grid and solar.",pv_min:"Uses the solar surplus; when it is not enough, charges at the minimum current below.",pv_only:"Charges only from the solar surplus. Without surplus it does not charge.",off:"The car does not charge in this battery range."},status:{disabled:"Disabled",unplugged:"Unplugged",waiting:"Waiting for data"},hint:"Drag the limits · tap a range to edit",segments:"{n} of {max} ranges",battery:"Battery",mode_label:"Mode",min_current:"Minimum current (A)",current:"Current (A)",current_placeholder:"max",current_hint:"Between {min} and {max} A. Empty = the charger maximum.",split:"Split",delete:"Delete range",save:"Save",cancel:"Cancel",saving:"Saving…",unsaved:"Unsaved changes",close:"Close",boundary:"Limit between ranges {a} and {b}",no_entity:'Pick the "Charging mode" sensor of an EV Charging Dynamic Power instance.',not_found:"Entity not found: {entity}",wrong_entity:'{entity} has no charging plan. Pick the "Charging mode" sensor.',editor_entity:"Charging mode sensor",editor_title:"Title (optional)",editor_step:"Drag step (%)",card_name:"EV Charging Plan",card_description:"Choose how the car charges in each battery range."},lt={en:at,ro:{mode:{fast:"Încărcare rapidă",grid_pv:"Rețea + PV",pv_min:"PV + putere minimă",pv_only:"PV exclusiv",off:"Fără încărcare"},mode_short:{fast:"Rapid",grid_pv:"Rețea + PV",pv_min:"PV + min",pv_only:"Doar PV",off:"Oprit"},mode_help:{fast:"Încarcă la putere maximă, din rețea dacă e nevoie.",grid_pv:"Încarcă la un curent fix, combinând rețeaua cu panourile.",pv_min:"Folosește surplusul solar; când nu ajunge, încarcă la curentul minim de mai jos.",pv_only:"Încarcă doar din surplusul solar. Fără surplus nu încarcă.",off:"Mașina nu se încarcă în acest interval al bateriei."},status:{disabled:"Dezactivat",unplugged:"Neconectată",waiting:"Se așteaptă date"},hint:"Trage limitele · atinge un interval pentru a-l edita",segments:"{n} din {max} intervale",battery:"Baterie",mode_label:"Mod",min_current:"Curent minim (A)",current:"Curent (A)",current_placeholder:"max",current_hint:"Între {min} și {max} A. Gol = maximul stației.",split:"Împarte",delete:"Șterge intervalul",save:"Salvează",cancel:"Anulează",saving:"Se salvează…",unsaved:"Modificări nesalvate",close:"Închide",boundary:"Limita dintre intervalele {a} și {b}",no_entity:"Alege senzorul „Mod de încărcare” al unei instanțe EV Charging Dynamic Power.",not_found:"Entitatea nu există: {entity}",wrong_entity:"{entity} nu are plan de încărcare. Alege senzorul „Mod de încărcare”.",editor_entity:"Senzorul „Mod de încărcare”",editor_title:"Titlu (opțional)",editor_step:"Pas la tragere (%)",card_name:"Plan de încărcare EV",card_description:"Alege cum se încarcă mașina în fiecare interval al bateriei."}};function ct(t){return lt[(t||"en").split("-")[0]]??at}function dt(t,e){return t.replace(/\{(\w+)\}/g,(t,i)=>String(e[i]??""))}const ht=["fast","grid_pv","pv_min","pv_only","off"],pt=t=>t.map(t=>({...t})),ut=(t,e)=>e>0?t[e-1].to:0,mt=(t,e)=>JSON.stringify(t.map(gt))===JSON.stringify(e.map(gt));function gt(t){const e={to:t.to,mode:t.mode};return null!=t.current&&(e.current=t.current),null!=t.min_current&&(e.min_current=t.min_current),e}function _t(t,e,i,s){if(e<0||e>=t.length-1)return t;const r=ut(t,e)+1,n=t[e+1].to-1;let o=Math.round(i/s)*s;if(o=Math.min(n,Math.max(r,o)),o===t[e].to)return t;const a=pt(t);return a[e].to=o,a}function ft(t,e){return t.length<10&&t[e].to-ut(t,e)>=2}function vt(t){return"pv_min"===t?"min_current":"fast"===t||"grid_pv"===t?"current":null}const $t="ev_charging_dynamic_power",bt="ev-charging-plan-card",yt={fast:"mdi:flash",grid_pv:"mdi:transmission-tower",pv_min:"mdi:solar-power",pv_only:"mdi:white-balance-sunny",off:"mdi:power"};class xt extends nt{constructor(){super(...arguments),this._config={},this._draft=null,this._selected=null,this._saving=!1,this._error="",this._dragging=null}static getConfigElement(){return document.createElement(`${bt}-editor`)}static getStubConfig(t){return{entity:Object.keys(t.states).find(e=>e.startsWith("sensor.")&&Array.isArray(t.states[e].attributes?.plan))??""}}setConfig(t){this._config={...t},this._draft=null,this._selected=null}getCardSize(){return null===this._selected?3:7}get _t(){return ct(this.hass?.locale?.language??this.hass?.language)}get _step(){const t=Number(this._config.step);return Number.isFinite(t)&&t>=1&&t<=25?Math.round(t):5}get _entity(){return this._config.entity?this.hass?.states[this._config.entity]:void 0}get _saved(){const t=this._entity?.attributes?.plan;return Array.isArray(t)?t:[]}get _plan(){return this._draft??this._saved}get _dirty(){return null!==this._draft&&!mt(this._draft,this._saved)}_edit(t){this._error="",this._draft=mt(t,this._saved)?null:t}_percentAt(t){const e=this.renderRoot.querySelector(".bar").getBoundingClientRect();return(t-e.left)/e.width*100}_dragStart(t,e){t.preventDefault(),t.stopPropagation(),t.currentTarget.setPointerCapture(t.pointerId),this._dragging=e}_dragMove(t){if(null===this._dragging)return;const e=_t(this._plan,this._dragging,this._percentAt(t.clientX),this._step);e!==this._plan&&this._edit(e)}_dragEnd(t){null!==this._dragging&&(t.currentTarget.releasePointerCapture?.(t.pointerId),this._dragging=null)}_handleKey(t,e){const i={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[t.key];if(!i)return;t.preventDefault();const s=t.shiftKey?1:this._step;this._edit(_t(this._plan,e,this._plan[e].to+i*s,s))}_select(t){this._selected=this._selected===t?null:t}_split(){null!==this._selected&&this._edit(function(t,e,i){if(!ft(t,e))return t;const s=ut(t,e),r=t[e].to;let n=Math.round((s+r)/2/i)*i;(n<=s||n>=r)&&(n=Math.round((s+r)/2));const o=pt(t);return o.splice(e,0,{...t[e],to:n}),o}(this._plan,this._selected,this._step))}_delete(){if(null===this._selected)return;const t=function(t,e){if(t.length<=1)return t;const i=pt(t);return i.splice(e,1),i[i.length-1].to=100,i}(this._plan,this._selected);this._selected=Math.min(this._selected,t.length-1),this._edit(t)}_cancel(){this._draft=null,this._error="",null!==this._selected&&this._selected>=this._saved.length&&(this._selected=null)}async _save(){if(this.hass&&this._draft&&this._config.entity){this._saving=!0,this._error="";try{await this.hass.callService($t,"set_plan",{plan:this._draft},{entity_id:this._config.entity});const t=this._draft,e=Date.now();for(;!mt(t,this._saved)&&Date.now()-e<3e3;)await new Promise(t=>setTimeout(t,100));this._draft===t&&(this._draft=null)}catch(t){this._error=t?.message??String(t)}finally{this._saving=!1}}}render(){const t=this._t;if(!this._config.entity)return this._message(t.no_entity);const e=this._entity;if(!e)return this._message(dt(t.not_found,{entity:this._config.entity}));if(!Array.isArray(e.attributes?.plan)||!e.attributes.plan.length)return this._message(dt(t.wrong_entity,{entity:this._config.entity}));const i=this._plan,s=Number(e.attributes.battery_level),r=null!=e.attributes.battery_level&&Number.isFinite(s),n=this._config.title??String(e.attributes.friendly_name??"").replace(/\s*(Charging mode|Mod de încărcare)$/i,""),o=e.attributes.active_segment,a=e.state,l=ht.includes(a)?t.mode[a]:t.status[a]??a,c=null!==this._selected&&this._selected<i.length?this._selected:null;return L`
+const e=globalThis,t=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,i=Symbol(),r=new WeakMap;let s=class{constructor(e,t,r){if(this._$cssResult$=!0,r!==i)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o;const i=this.t;if(t&&void 0===e){const t=void 0!==i&&1===i.length;t&&(e=r.get(i)),void 0===e&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),t&&r.set(i,e))}return e}toString(){return this.cssText}};const n=t?e=>e:e=>e instanceof CSSStyleSheet?(e=>{let t="";for(const i of e.cssRules)t+=i.cssText;return(e=>new s("string"==typeof e?e:e+"",void 0,i))(t)})(e):e,{is:a,defineProperty:o,getOwnPropertyDescriptor:l,getOwnPropertyNames:c,getOwnPropertySymbols:d,getPrototypeOf:h}=Object,p=globalThis,u=p.trustedTypes,m=u?u.emptyScript:"",_=p.reactiveElementPolyfillSupport,f=(e,t)=>e,g={toAttribute(e,t){switch(t){case Boolean:e=e?m:null;break;case Object:case Array:e=null==e?e:JSON.stringify(e)}return e},fromAttribute(e,t){let i=e;switch(t){case Boolean:i=null!==e;break;case Number:i=null===e?null:Number(e);break;case Object:case Array:try{i=JSON.parse(e)}catch(e){i=null}}return i}},v=(e,t)=>!a(e,t),b={attribute:!0,type:String,converter:g,reflect:!1,useDefault:!1,hasChanged:v};Symbol.metadata??=Symbol("metadata"),p.litPropertyMetadata??=new WeakMap;let $=class extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??=[]).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=b){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){const i=Symbol(),r=this.getPropertyDescriptor(e,i,t);void 0!==r&&o(this.prototype,e,r)}}static getPropertyDescriptor(e,t,i){const{get:r,set:s}=l(this.prototype,e)??{get(){return this[t]},set(e){this[t]=e}};return{get:r,set(t){const n=r?.call(this);s?.call(this,t),this.requestUpdate(e,n,i)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??b}static _$Ei(){if(this.hasOwnProperty(f("elementProperties")))return;const e=h(this);e.finalize(),void 0!==e.l&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(f("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(f("properties"))){const e=this.properties,t=[...c(e),...d(e)];for(const i of t)this.createProperty(i,e[i])}const e=this[Symbol.metadata];if(null!==e){const t=litPropertyMetadata.get(e);if(void 0!==t)for(const[e,i]of t)this.elementProperties.set(e,i)}this._$Eh=new Map;for(const[e,t]of this.elementProperties){const i=this._$Eu(e,t);void 0!==i&&this._$Eh.set(i,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){const t=[];if(Array.isArray(e)){const i=new Set(e.flat(1/0).reverse());for(const e of i)t.unshift(n(e))}else void 0!==e&&t.push(n(e));return t}static _$Eu(e,t){const i=t.attribute;return!1===i?void 0:"string"==typeof i?i:"string"==typeof e?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??=new Set).add(e),void 0!==this.renderRoot&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){const e=new Map,t=this.constructor.elementProperties;for(const i of t.keys())this.hasOwnProperty(i)&&(e.set(i,this[i]),delete this[i]);e.size>0&&(this._$Ep=e)}createRenderRoot(){const i=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return((i,r)=>{if(t)i.adoptedStyleSheets=r.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(const t of r){const r=document.createElement("style"),s=e.litNonce;void 0!==s&&r.setAttribute("nonce",s),r.textContent=t.cssText,i.appendChild(r)}})(i,this.constructor.elementStyles),i}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,i){this._$AK(e,i)}_$ET(e,t){const i=this.constructor.elementProperties.get(e),r=this.constructor._$Eu(e,i);if(void 0!==r&&!0===i.reflect){const s=(void 0!==i.converter?.toAttribute?i.converter:g).toAttribute(t,i.type);this._$Em=e,null==s?this.removeAttribute(r):this.setAttribute(r,s),this._$Em=null}}_$AK(e,t){const i=this.constructor,r=i._$Eh.get(e);if(void 0!==r&&this._$Em!==r){const e=i.getPropertyOptions(r),s="function"==typeof e.converter?{fromAttribute:e.converter}:void 0!==e.converter?.fromAttribute?e.converter:g;this._$Em=r;const n=s.fromAttribute(t,e.type);this[r]=n??this._$Ej?.get(r)??n,this._$Em=null}}requestUpdate(e,t,i,r=!1,s){if(void 0!==e){const n=this.constructor;if(!1===r&&(s=this[e]),i??=n.getPropertyOptions(e),!((i.hasChanged??v)(s,t)||i.useDefault&&i.reflect&&s===this._$Ej?.get(e)&&!this.hasAttribute(n._$Eu(e,i))))return;this.C(e,t,i)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(e,t,{useDefault:i,reflect:r,wrapped:s},n){i&&!(this._$Ej??=new Map).has(e)&&(this._$Ej.set(e,n??t??this[e]),!0!==s||void 0!==n)||(this._$AL.has(e)||(this.hasUpdated||i||(t=void 0),this._$AL.set(e,t)),!0===r&&this._$Em!==e&&(this._$Eq??=new Set).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}const e=this.scheduleUpdate();return null!=e&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[e,t]of this._$Ep)this[e]=t;this._$Ep=void 0}const e=this.constructor.elementProperties;if(e.size>0)for(const[t,i]of e){const{wrapped:e}=i,r=this[t];!0!==e||this._$AL.has(t)||void 0===r||this.C(t,void 0,i,r)}}let e=!1;const t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(e=>e.hostUpdate?.()),this.update(t)):this._$EM()}catch(t){throw e=!1,this._$EM(),t}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(e){}firstUpdated(e){}};$.elementStyles=[],$.shadowRootOptions={mode:"open"},$[f("elementProperties")]=new Map,$[f("finalized")]=new Map,_?.({ReactiveElement:$}),(p.reactiveElementVersions??=[]).push("2.1.2");const y=globalThis,x=e=>e,w=y.trustedTypes,A=w?w.createPolicy("lit-html",{createHTML:e=>e}):void 0,k="$lit$",E=`lit$${Math.random().toFixed(9).slice(2)}$`,S="?"+E,P=`<${S}>`,C=document,z=()=>C.createComment(""),M=e=>null===e||"object"!=typeof e&&"function"!=typeof e,N=Array.isArray,U="[ \t\n\f\r]",T=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,O=/-->/g,R=/>/g,D=RegExp(`>|${U}(?:([^\\s"'>=/]+)(${U}*=${U}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),H=/'/g,V=/"/g,L=/^(?:script|style|textarea|title)$/i,j=(e=>(t,...i)=>({_$litType$:e,strings:t,values:i}))(1),I=Symbol.for("lit-noChange"),B=Symbol.for("lit-nothing"),W=new WeakMap,F=C.createTreeWalker(C,129);function q(e,t){if(!N(e)||!e.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==A?A.createHTML(t):t}const K=(e,t)=>{const i=e.length-1,r=[];let s,n=2===t?"<svg>":3===t?"<math>":"",a=T;for(let t=0;t<i;t++){const i=e[t];let o,l,c=-1,d=0;for(;d<i.length&&(a.lastIndex=d,l=a.exec(i),null!==l);)d=a.lastIndex,a===T?"!--"===l[1]?a=O:void 0!==l[1]?a=R:void 0!==l[2]?(L.test(l[2])&&(s=RegExp("</"+l[2],"g")),a=D):void 0!==l[3]&&(a=D):a===D?">"===l[0]?(a=s??T,c=-1):void 0===l[1]?c=-2:(c=a.lastIndex-l[2].length,o=l[1],a=void 0===l[3]?D:'"'===l[3]?V:H):a===V||a===H?a=D:a===O||a===R?a=T:(a=D,s=void 0);const h=a===D&&e[t+1].startsWith("/>")?" ":"";n+=a===T?i+P:c>=0?(r.push(o),i.slice(0,c)+k+i.slice(c)+E+h):i+E+(-2===c?t:h)}return[q(e,n+(e[i]||"<?>")+(2===t?"</svg>":3===t?"</math>":"")),r]};class J{constructor({strings:e,_$litType$:t},i){let r;this.parts=[];let s=0,n=0;const a=e.length-1,o=this.parts,[l,c]=K(e,t);if(this.el=J.createElement(l,i),F.currentNode=this.el.content,2===t||3===t){const e=this.el.content.firstChild;e.replaceWith(...e.childNodes)}for(;null!==(r=F.nextNode())&&o.length<a;){if(1===r.nodeType){if(r.hasAttributes())for(const e of r.getAttributeNames())if(e.endsWith(k)){const t=c[n++],i=r.getAttribute(e).split(E),a=/([.?@])?(.*)/.exec(t);o.push({type:1,index:s,name:a[2],strings:i,ctor:"."===a[1]?Q:"?"===a[1]?ee:"@"===a[1]?te:Y}),r.removeAttribute(e)}else e.startsWith(E)&&(o.push({type:6,index:s}),r.removeAttribute(e));if(L.test(r.tagName)){const e=r.textContent.split(E),t=e.length-1;if(t>0){r.textContent=w?w.emptyScript:"";for(let i=0;i<t;i++)r.append(e[i],z()),F.nextNode(),o.push({type:2,index:++s});r.append(e[t],z())}}}else if(8===r.nodeType)if(r.data===S)o.push({type:2,index:s});else{let e=-1;for(;-1!==(e=r.data.indexOf(E,e+1));)o.push({type:7,index:s}),e+=E.length-1}s++}}static createElement(e,t){const i=C.createElement("template");return i.innerHTML=e,i}}function X(e,t,i=e,r){if(t===I)return t;let s=void 0!==r?i._$Co?.[r]:i._$Cl;const n=M(t)?void 0:t._$litDirective$;return s?.constructor!==n&&(s?._$AO?.(!1),void 0===n?s=void 0:(s=new n(e),s._$AT(e,i,r)),void 0!==r?(i._$Co??=[])[r]=s:i._$Cl=s),void 0!==s&&(t=X(e,s._$AS(e,t.values),s,r)),t}class G{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){const{el:{content:t},parts:i}=this._$AD,r=(e?.creationScope??C).importNode(t,!0);F.currentNode=r;let s=F.nextNode(),n=0,a=0,o=i[0];for(;void 0!==o;){if(n===o.index){let t;2===o.type?t=new Z(s,s.nextSibling,this,e):1===o.type?t=new o.ctor(s,o.name,o.strings,this,e):6===o.type&&(t=new ie(s,this,e)),this._$AV.push(t),o=i[++a]}n!==o?.index&&(s=F.nextNode(),n++)}return F.currentNode=C,r}p(e){let t=0;for(const i of this._$AV)void 0!==i&&(void 0!==i.strings?(i._$AI(e,i,t),t+=i.strings.length-2):i._$AI(e[t])),t++}}class Z{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,i,r){this.type=2,this._$AH=B,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=i,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode;const t=this._$AM;return void 0!==t&&11===e?.nodeType&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=X(this,e,t),M(e)?e===B||null==e||""===e?(this._$AH!==B&&this._$AR(),this._$AH=B):e!==this._$AH&&e!==I&&this._(e):void 0!==e._$litType$?this.$(e):void 0!==e.nodeType?this.T(e):(e=>N(e)||"function"==typeof e?.[Symbol.iterator])(e)?this.k(e):this._(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==B&&M(this._$AH)?this._$AA.nextSibling.data=e:this.T(C.createTextNode(e)),this._$AH=e}$(e){const{values:t,_$litType$:i}=e,r="number"==typeof i?this._$AC(e):(void 0===i.el&&(i.el=J.createElement(q(i.h,i.h[0]),this.options)),i);if(this._$AH?._$AD===r)this._$AH.p(t);else{const e=new G(r,this),i=e.u(this.options);e.p(t),this.T(i),this._$AH=e}}_$AC(e){let t=W.get(e.strings);return void 0===t&&W.set(e.strings,t=new J(e)),t}k(e){N(this._$AH)||(this._$AH=[],this._$AR());const t=this._$AH;let i,r=0;for(const s of e)r===t.length?t.push(i=new Z(this.O(z()),this.O(z()),this,this.options)):i=t[r],i._$AI(s),r++;r<t.length&&(this._$AR(i&&i._$AB.nextSibling,r),t.length=r)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){const t=x(e).nextSibling;x(e).remove(),e=t}}setConnected(e){void 0===this._$AM&&(this._$Cv=e,this._$AP?.(e))}}class Y{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,i,r,s){this.type=1,this._$AH=B,this._$AN=void 0,this.element=e,this.name=t,this._$AM=r,this.options=s,i.length>2||""!==i[0]||""!==i[1]?(this._$AH=Array(i.length-1).fill(new String),this.strings=i):this._$AH=B}_$AI(e,t=this,i,r){const s=this.strings;let n=!1;if(void 0===s)e=X(this,e,t,0),n=!M(e)||e!==this._$AH&&e!==I,n&&(this._$AH=e);else{const r=e;let a,o;for(e=s[0],a=0;a<s.length-1;a++)o=X(this,r[i+a],t,a),o===I&&(o=this._$AH[a]),n||=!M(o)||o!==this._$AH[a],o===B?e=B:e!==B&&(e+=(o??"")+s[a+1]),this._$AH[a]=o}n&&!r&&this.j(e)}j(e){e===B?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??"")}}class Q extends Y{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===B?void 0:e}}class ee extends Y{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==B)}}class te extends Y{constructor(e,t,i,r,s){super(e,t,i,r,s),this.type=5}_$AI(e,t=this){if((e=X(this,e,t,0)??B)===I)return;const i=this._$AH,r=e===B&&i!==B||e.capture!==i.capture||e.once!==i.once||e.passive!==i.passive,s=e!==B&&(i===B||r);r&&this.element.removeEventListener(this.name,this,i),s&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}}class ie{constructor(e,t,i){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=i}get _$AU(){return this._$AM._$AU}_$AI(e){X(this,e)}}const re=y.litHtmlPolyfillSupport;re?.(J,Z),(y.litHtmlVersions??=[]).push("3.3.3");const se=globalThis;class ne extends ${constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const e=super.createRenderRoot();return this.renderOptions.renderBefore??=e.firstChild,e}update(e){const t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=((e,t,i)=>{const r=i?.renderBefore??t;let s=r._$litPart$;if(void 0===s){const e=i?.renderBefore??null;r._$litPart$=s=new Z(t.insertBefore(z(),e),e,void 0,i??{})}return s._$AI(e),s})(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return I}}ne._$litElement$=!0,ne.finalized=!0,se.litElementHydrateSupport?.({LitElement:ne});const ae=se.litElementPolyfillSupport;ae?.({LitElement:ne}),(se.litElementVersions??=[]).push("4.2.2");const oe={mode:{fast:"Fast charge",grid_pv:"Grid + PV",pv_min:"PV + minimum power",pv_only:"PV exclusive",off:"No charging"},mode_short:{fast:"Fast",grid_pv:"Grid + PV",pv_min:"PV + min",pv_only:"PV only",off:"Off"},mode_help:{fast:"Charges at full power, from the grid if needed.",grid_pv:"Charges at a fixed current, combining grid and solar.",pv_min:"Uses the solar surplus; when it is not enough, charges at the minimum current below.",pv_only:"Charges only from the solar surplus. Without surplus it does not charge.",off:"The car does not charge in this battery range."},status:{disabled:"Disabled",unplugged:"Unplugged",waiting:"Waiting for data"},hint:"Drag the limits · tap a range to edit",segments:"{n} of {max} ranges",battery:"Battery",mode_label:"Mode",min_current:"Minimum current (A)",current:"Current (A)",current_placeholder:"max",current_hint:"Between {min} and {max} A. Empty = the charger maximum.",split:"Split",delete:"Delete range",save:"Save",cancel:"Cancel",saving:"Saving…",unsaved:"Unsaved changes",close:"Close",boundary:"Limit between ranges {a} and {b}",no_entity:'Pick the "Charging mode" sensor of an EV Charging Dynamic Power instance.',not_found:"Entity not found: {entity}",wrong_entity:'{entity} has no charging plan. Pick the "Charging mode" sensor.',editor_entity:"Charging mode sensor",editor_title:"Title (optional)",editor_step:"Drag step (%)",card_name:"EV Charging Plan",card_description:"Choose how the car charges in each battery range.",charge_mode:"Charge mode",charge_mode_keep:"Leave as is",charge_mode_option:{monophasic:"Single-phase",threephasic:"Three-phase",mixed:"Mixed"},charger_power:"Charger power now",profiles:"Profiles",profile_active:"active",add_profile:"New profile",rename_profile:"Rename profile",delete_profile:"Delete profile",profile_name:"Profile name",add:"Add",rename:"Rename",confirm_delete:"Delete the profile “{name}”?",activate:"Activate",activate_for:"Activate “{name}” for:",forever:"Until I change it",hours:"{n} h",until:"Active until {time}, then back to “{name}”.",keep:"Keep it active",save_first:"Save or cancel your changes first",editing_inactive:"You are editing “{name}”, which is not the active profile."},le={en:oe,ro:{mode:{fast:"Încărcare rapidă",grid_pv:"Rețea + PV",pv_min:"PV + putere minimă",pv_only:"PV exclusiv",off:"Fără încărcare"},mode_short:{fast:"Rapid",grid_pv:"Rețea + PV",pv_min:"PV + min",pv_only:"Doar PV",off:"Oprit"},mode_help:{fast:"Încarcă la putere maximă, din rețea dacă e nevoie.",grid_pv:"Încarcă la un curent fix, combinând rețeaua cu panourile.",pv_min:"Folosește surplusul solar; când nu ajunge, încarcă la curentul minim de mai jos.",pv_only:"Încarcă doar din surplusul solar. Fără surplus nu încarcă.",off:"Mașina nu se încarcă în acest interval al bateriei."},status:{disabled:"Dezactivat",unplugged:"Neconectată",waiting:"Se așteaptă date"},hint:"Trage limitele · atinge un interval pentru a-l edita",segments:"{n} din {max} intervale",battery:"Baterie",mode_label:"Mod",min_current:"Curent minim (A)",current:"Curent (A)",current_placeholder:"max",current_hint:"Între {min} și {max} A. Gol = maximul stației.",split:"Împarte",delete:"Șterge intervalul",save:"Salvează",cancel:"Anulează",saving:"Se salvează…",unsaved:"Modificări nesalvate",close:"Închide",boundary:"Limita dintre intervalele {a} și {b}",no_entity:"Alege senzorul „Mod de încărcare” al unei instanțe EV Charging Dynamic Power.",not_found:"Entitatea nu există: {entity}",wrong_entity:"{entity} nu are plan de încărcare. Alege senzorul „Mod de încărcare”.",editor_entity:"Senzorul „Mod de încărcare”",editor_title:"Titlu (opțional)",editor_step:"Pas la tragere (%)",card_name:"Plan de încărcare EV",card_description:"Alege cum se încarcă mașina în fiecare interval al bateriei.",charge_mode:"Mod de încărcare",charge_mode_keep:"Nu schimba",charge_mode_option:{monophasic:"Monofazat",threephasic:"Trifazat",mixed:"Mixt"},charger_power:"Puterea stației acum",profiles:"Profile",profile_active:"activ",add_profile:"Profil nou",rename_profile:"Redenumește profilul",delete_profile:"Șterge profilul",profile_name:"Numele profilului",add:"Adaugă",rename:"Redenumește",confirm_delete:"Ștergi profilul „{name}”?",activate:"Activează",activate_for:"Activează „{name}” pentru:",forever:"Până îl schimb eu",hours:"{n} h",until:"Activ până la {time}, apoi revine la „{name}”.",keep:"Păstrează-l activ",save_first:"Salvează sau anulează modificările mai întâi",editing_inactive:"Editezi „{name}”, care nu este profilul activ."}};function ce(e){return le[(e||"en").split("-")[0]]??oe}function de(e,t){return e.replace(/\{(\w+)\}/g,(e,i)=>String(t[i]??""))}const he=["fast","grid_pv","pv_min","pv_only","off"],pe=e=>e.map(e=>({...e})),ue=(e,t)=>t>0?e[t-1].to:0,me=(e,t)=>JSON.stringify(e.map(_e))===JSON.stringify(t.map(_e));function _e(e){const t={to:e.to,mode:e.mode};return null!=e.current&&(t.current=e.current),null!=e.min_current&&(t.min_current=e.min_current),e.charge_mode&&(t.charge_mode=e.charge_mode),t}function fe(e,t,i,r){if(t<0||t>=e.length-1)return e;const s=ue(e,t)+5,n=e[t+1].to-5;if(s>n)return e;let a=Math.round(i/r)*r;if(a=Math.min(n,Math.max(s,a)),a===e[t].to)return e;const o=pe(e);return o[t].to=a,o}function ge(e,t){return e.length<10&&e[t].to-ue(e,t)>=10}function ve(e){return"pv_min"===e?"min_current":"fast"===e||"grid_pv"===e?"current":null}const be="ev_charging_dynamic_power",$e="ev-charging-plan-card",ye=[0,1,2,4,8,12,24],xe={fast:"mdi:flash",grid_pv:"mdi:transmission-tower",pv_min:"mdi:solar-power",pv_only:"mdi:white-balance-sunny",off:"mdi:power"};class we extends ne{constructor(){super(...arguments),this._config={},this._draft=null,this._selected=null,this._view=null,this._ask=null,this._name="",this._busy=!1,this._error="",this._dragging=null,this._pendingView=null}static getConfigElement(){return document.createElement(`${$e}-editor`)}static getStubConfig(e){return{entity:Object.keys(e.states).find(t=>t.startsWith("sensor.")&&Array.isArray(e.states[t].attributes?.plan))??""}}setConfig(e){this._config={...e},this._draft=null,this._selected=null,this._view=null,this._ask=null}getCardSize(){return null===this._selected?4:8}willUpdate(e){const t=this._profiles;if(this._pendingView){const e=t.find(e=>e.name===this._pendingView);e&&(this._view=e.id,this._pendingView=null)}this._view&&!t.some(e=>e.id===this._view)&&(this._view=null,this._draft=null)}get _lang(){return this.hass?.locale?.language??this.hass?.language}get _t(){return ce(this._lang)}get _step(){const e=Number(this._config.step);return Number.isFinite(e)&&e>=1&&e<=25?Math.round(e):5}get _entity(){return this._config.entity?this.hass?.states[this._config.entity]:void 0}get _profiles(){const e=this._entity?.attributes;return Array.isArray(e?.profiles)&&e.profiles.length?e.profiles:Array.isArray(e?.plan)?[{id:"",name:"",plan:e.plan}]:[]}get _activeId(){return this._entity?.attributes?.active_profile??this._profiles[0]?.id??""}get _viewed(){const e=this._view??this._activeId;return this._profiles.find(t=>t.id===e)??this._profiles[0]}get _viewingActive(){return this._viewed?.id===this._activeId}get _saved(){return this._viewed?.plan??[]}get _plan(){return this._draft??this._saved}get _dirty(){return null!==this._draft&&!me(this._draft,this._saved)}_edit(e){this._error="",this._draft=me(e,this._saved)?null:e}async _call(e,t){if(!this.hass||!this._config.entity)return!1;this._busy=!0,this._error="";try{return await this.hass.callService(be,e,t,{entity_id:this._config.entity}),!0}catch(e){return this._error=e?.message??String(e),!1}finally{this._busy=!1}}_percentAt(e){const t=this.renderRoot.querySelector(".bar").getBoundingClientRect();return(e-t.left)/t.width*100}_dragStart(e,t){e.preventDefault(),e.stopPropagation(),e.currentTarget.setPointerCapture(e.pointerId),this._dragging=t}_dragMove(e){if(null===this._dragging)return;const t=fe(this._plan,this._dragging,this._percentAt(e.clientX),this._step);t!==this._plan&&this._edit(t)}_dragEnd(e){null!==this._dragging&&(e.currentTarget.releasePointerCapture?.(e.pointerId),this._dragging=null)}_handleKey(e,t){const i={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!i)return;e.preventDefault();const r=e.shiftKey?1:this._step;this._edit(fe(this._plan,t,this._plan[t].to+i*r,r))}_select(e){this._selected=this._selected===e?null:e}_split(){null!==this._selected&&this._edit(function(e,t,i){if(!ge(e,t))return e;const r=ue(e,t),s=e[t].to;let n=Math.round((r+s)/2/i)*i;n=Math.min(s-5,Math.max(r+5,n));const a=pe(e);return a.splice(t,0,{...e[t],to:n}),a}(this._plan,this._selected,this._step))}_delete(){if(null===this._selected)return;const e=function(e,t){if(e.length<=1)return e;const i=pe(e);return i.splice(t,1),i[i.length-1].to=100,i}(this._plan,this._selected);this._selected=Math.min(this._selected,e.length-1),this._edit(e)}_cancel(){this._draft=null,this._error="",null!==this._selected&&this._selected>=this._saved.length&&(this._selected=null)}async _save(){const e=this._draft,t=this._viewed;if(!e||!t)return;const i={plan:e};if(t.id&&(i.profile=t.id),!await this._call("set_plan",i))return;const r=Date.now();for(;!me(e,this._saved)&&Date.now()-r<3e3;)await new Promise(e=>setTimeout(e,100));this._draft===e&&(this._draft=null)}_viewProfile(e){this._dirty||(this._view=e===this._activeId?null:e,this._draft=null,this._selected=null,this._ask=null,this._error="")}_open(e){this._error="",this._ask=this._ask===e?null:e,this._name="rename"===e?this._viewed?.name??"":""}async _activate(e){const t=this._viewed;if(!t)return;const i={profile:t.id};e>0&&(i.hours=e),await this._call("select_profile",i)&&(this._ask=null,this._view=null)}async _keepActive(){await this._call("select_profile",{profile:this._activeId})}async _submitName(e){e.preventDefault();const t=this._name.trim();t&&("add"===this._ask?await this._call("add_profile",{name:t})&&(this._pendingView=t.replace(/\s+/g," "),this._selected=null,this._ask=null):"rename"===this._ask&&this._viewed&&await this._call("rename_profile",{profile:this._viewed.id,name:t})&&(this._ask=null))}async _removeProfile(){this._viewed&&await this._call("remove_profile",{profile:this._viewed.id})&&(this._ask=null,this._view=null,this._selected=null)}render(){const e=this._t;if(!this._config.entity)return this._message(e.no_entity);const t=this._entity;if(!t)return this._message(de(e.not_found,{entity:this._config.entity}));if(!Array.isArray(t.attributes?.plan)||!t.attributes.plan.length)return this._message(de(e.wrong_entity,{entity:this._config.entity}));const i=this._plan,r=Number(t.attributes.battery_level),s=null!=t.attributes.battery_level&&Number.isFinite(r),n=this._config.title??String(t.attributes.friendly_name??"").replace(/\s*(Charging mode|Mod de încărcare)$/i,""),a=this._viewingActive?t.attributes.active_segment:null,o=t.state,l=he.includes(o)?e.mode[o]:e.status[o]??o,c=null!==this._selected&&this._selected<i.length?this._selected:null;return j`
       <ha-card>
         <div class="header">
-          <div class="title">${n||t.card_name}</div>
-          <div class="status" data-mode=${a}>
-            ${ht.includes(a)?L`<ha-icon .icon=${yt[a]}></ha-icon>`:I}
+          <div class="title">${n||e.card_name}</div>
+          <div class="status" data-mode=${o}>
+            ${he.includes(o)?j`<ha-icon .icon=${xe[o]}></ha-icon>`:B}
             <span>${l}</span>
           </div>
         </div>
 
+        ${this._renderProfiles()}
+
         <div class="bar-wrap">
-          ${r?L`<div class="soc" style="left:${Math.min(100,Math.max(0,s))}%">
-                <span class="soc-label">${t.battery} ${Math.round(s)}%</span>
-              </div>`:I}
+          ${s?j`<div class="soc" style="left:${Math.min(100,Math.max(0,r))}%">
+                <span class="soc-label">${e.battery} ${Math.round(r)}%</span>
+              </div>`:B}
           <div class="bar">
-            ${i.map((e,s)=>{const r=ut(i,s),n=e.to-r;return L`<button
-                class="segment ${c===s?"selected":""} ${this._draft||o!==s?"":"active"}"
-                data-mode=${e.mode}
-                style="left:${r}%;width:${n}%"
-                title="${r}% – ${e.to}% · ${t.mode[e.mode]}"
-                aria-pressed=${c===s}
-                @click=${()=>this._select(s)}
+            ${i.map((t,r)=>{const s=ue(i,r),n=t.to-s;return j`<button
+                class="segment ${c===r?"selected":""} ${this._draft||a!==r?"":"active"}"
+                data-mode=${t.mode}
+                style="left:${s}%;width:${n}%"
+                title="${s}% – ${t.to}% · ${e.mode[t.mode]}"
+                aria-pressed=${c===r}
+                @click=${()=>this._select(r)}
               >
-                ${n>=6?L`<ha-icon .icon=${yt[e.mode]}></ha-icon>`:I}
-                ${n>=14?L`<span class="seg-label">${this._segmentLabel(e)}</span>`:I}
+                ${n>=6?j`<ha-icon .icon=${xe[t.mode]}></ha-icon>`:B}
+                ${n>=14?j`<span class="seg-label">${this._segmentLabel(t)}</span>`:B}
               </button>`})}
-            ${i.slice(0,-1).map((e,s)=>L`<div
-                class="handle ${this._dragging===s?"dragging":""}"
-                style="left:${e.to}%"
+            ${i.slice(0,-1).map((t,r)=>j`<div
+                class="handle ${this._dragging===r?"dragging":""}"
+                style="left:${t.to}%"
                 role="slider"
                 tabindex="0"
-                aria-label=${dt(t.boundary,{a:s+1,b:s+2})}
-                aria-valuemin=${ut(i,s)+1}
-                aria-valuemax=${i[s+1].to-1}
-                aria-valuenow=${e.to}
-                aria-valuetext="${e.to}%"
-                @pointerdown=${t=>this._dragStart(t,s)}
+                aria-label=${de(e.boundary,{a:r+1,b:r+2})}
+                aria-valuemin=${ue(i,r)+1}
+                aria-valuemax=${i[r+1].to-1}
+                aria-valuenow=${t.to}
+                aria-valuetext="${t.to}%"
+                @pointerdown=${e=>this._dragStart(e,r)}
                 @pointermove=${this._dragMove}
                 @pointerup=${this._dragEnd}
                 @pointercancel=${this._dragEnd}
-                @keydown=${t=>this._handleKey(t,s)}
+                @keydown=${e=>this._handleKey(e,r)}
               >
                 <span class="grip"></span>
-                <span class="handle-value">${e.to}</span>
+                <span class="handle-value">${t.to}</span>
               </div>`)}
           </div>
           <div class="axis">
-            ${[0,25,50,75,100].map(t=>L`<span style="left:${t}%">${t}</span>`)}
+            ${[0,25,50,75,100].map(e=>j`<span style="left:${e}%">${e}</span>`)}
           </div>
         </div>
 
         <div class="hint">
-          <span>${t.hint}</span>
-          <span>${dt(t.segments,{n:i.length,max:10})}</span>
+          <span>${e.hint}</span>
+          <span>${de(e.segments,{n:i.length,max:10})}</span>
         </div>
 
-        ${null!==c?this._renderPanel(i,c):I}
-        ${this._error?L`<div class="error" role="alert">${this._error}</div>`:I}
-        ${this._dirty?L`<div class="footer">
-              <span class="unsaved">${t.unsaved}</span>
-              <button class="btn" ?disabled=${this._saving} @click=${this._cancel}>${t.cancel}</button>
-              <button class="btn primary" ?disabled=${this._saving} @click=${this._save}>
-                ${this._saving?t.saving:t.save}
+        ${null!==c?this._renderPanel(i,c):B}
+        ${this._error?j`<div class="error" role="alert">${this._error}</div>`:B}
+        ${this._dirty?j`<div class="footer">
+              <span class="unsaved">${e.unsaved}</span>
+              <button class="btn" ?disabled=${this._busy} @click=${this._cancel}>${e.cancel}</button>
+              <button class="btn primary" ?disabled=${this._busy} @click=${this._save}>
+                ${this._busy?e.saving:e.save}
               </button>
-            </div>`:I}
+            </div>`:B}
       </ha-card>
-    `}_segmentLabel(t){const e=this._t;return"pv_min"===t.mode?`${e.mode_short.pv_min} ${t.min_current??6} A`:null!=t.current?`${e.mode_short[t.mode]} ${t.current} A`:e.mode_short[t.mode]}_renderPanel(t,e){const i=this._t,s=t[e],r=ut(t,e),n=vt(s.mode);return L`
+    `}_renderProfiles(){const e=this._t,t=this._profiles,i=this._viewed;if(!i||1===t.length&&!t[0].id)return B;const r=this._entity.attributes,s=this._dirty,n=t.find(e=>e.id===r.revert_to);return j`
+      <div class="profiles">
+        <div class="tabs" role="tablist" aria-label=${e.profiles}>
+          ${t.map(t=>{const r=t.id===this._activeId;return j`<button
+              class="tab ${t.id===i.id?"viewed":""}"
+              role="tab"
+              aria-selected=${t.id===i.id}
+              ?disabled=${s&&t.id!==i.id}
+              title=${s&&t.id!==i.id?e.save_first:t.name}
+              @click=${()=>this._viewProfile(t.id)}
+            >
+              ${r?j`<span class="live" title=${e.profile_active}></span>`:B}
+              <span class="tab-name">${t.name}</span>
+              ${r?j`<span class="tab-note">${e.profile_active}</span>`:B}
+            </button>`})}
+          <span class="tab-tools">
+            <button
+              class="icon-btn small"
+              aria-label=${e.rename_profile}
+              title=${e.rename_profile}
+              @click=${()=>this._open("rename")}
+            >
+              <ha-icon icon="mdi:pencil-outline"></ha-icon>
+            </button>
+            <button
+              class="icon-btn small"
+              aria-label=${e.delete_profile}
+              title=${e.delete_profile}
+              ?disabled=${t.length<=1}
+              @click=${()=>this._open("delete")}
+            >
+              <ha-icon icon="mdi:trash-can-outline"></ha-icon>
+            </button>
+            <button
+              class="icon-btn small"
+              aria-label=${e.add_profile}
+              title=${s?e.save_first:e.add_profile}
+              ?disabled=${s||t.length>=8}
+              @click=${()=>this._open("add")}
+            >
+              <ha-icon icon="mdi:plus"></ha-icon>
+            </button>
+          </span>
+        </div>
+
+        ${n&&r.revert_at?j`<div class="notice">
+              <ha-icon icon="mdi:timer-outline"></ha-icon>
+              <span
+                >${de(e.until,{time:this._formatTime(r.revert_at),name:n.name})}</span
+              >
+              <button class="btn slim" ?disabled=${this._busy} @click=${this._keepActive}>${e.keep}</button>
+            </div>`:B}
+        ${this._viewingActive||"duration"===this._ask?B:j`<div class="notice">
+              <span>${de(e.editing_inactive,{name:i.name})}</span>
+              <button
+                class="btn slim primary"
+                ?disabled=${s}
+                title=${s?e.save_first:""}
+                @click=${()=>this._open("duration")}
+              >
+                ${e.activate}
+              </button>
+            </div>`}
+        ${this._renderAsk(i)}
+      </div>
+    `}_renderAsk(e){const t=this._t,i=j`<button class="btn slim" @click=${()=>this._ask=null}>${t.cancel}</button>`;if("duration"===this._ask)return j`<div class="ask">
+        <div class="ask-text">${de(t.activate_for,{name:e.name})}</div>
+        <div class="chips">
+          ${ye.map(e=>j`<button
+              class="chip plain"
+              ?disabled=${this._busy}
+              @click=${()=>this._activate(e)}
+            >
+              ${e?de(t.hours,{n:e}):t.forever}
+            </button>`)}
+          ${i}
+        </div>
+      </div>`;if("add"===this._ask||"rename"===this._ask){const e="add"===this._ask?t.add_profile:t.rename_profile;return j`<form class="ask" @submit=${this._submitName}>
+        <label class="ask-text" for="profile-name">${e}</label>
+        <div class="row">
+          <input
+            id="profile-name"
+            class="text"
+            type="text"
+            maxlength="40"
+            placeholder=${t.profile_name}
+            .value=${this._name}
+            @input=${e=>this._name=e.target.value}
+          />
+          <button class="btn slim primary" type="submit" ?disabled=${this._busy||!this._name.trim()}>
+            ${"add"===this._ask?t.add:t.rename}
+          </button>
+          ${i}
+        </div>
+      </form>`}return"delete"===this._ask?j`<div class="ask">
+        <div class="ask-text">${de(t.confirm_delete,{name:e.name})}</div>
+        <div class="row">
+          <button class="btn slim danger" ?disabled=${this._busy} @click=${this._removeProfile}>
+            ${t.delete_profile}
+          </button>
+          ${i}
+        </div>
+      </div>`:B}updated(e){!e.has("_ask")||"add"!==this._ask&&"rename"!==this._ask||this.renderRoot.querySelector("#profile-name")?.focus()}_formatTime(e){const t=new Date(e);if(Number.isNaN(t.getTime()))return e;const i=t.toDateString()===(new Date).toDateString();return t.toLocaleString(this._lang,{...i?{}:{weekday:"short"},hour:"2-digit",minute:"2-digit"})}_chargerPower(){const e=this._entity?.attributes?.charger_power_entity,t=e?this.hass?.states[e]:void 0;if(!t)return null;const i=Number(t.state);if(""===t.state||!Number.isFinite(i))return null;return`${("W"===t.attributes?.unit_of_measurement?i/1e3:i).toLocaleString(this._lang,{minimumFractionDigits:1,maximumFractionDigits:1})} kW`}_segmentLabel(e){const t=this._t;return"pv_min"===e.mode?`${t.mode_short.pv_min} ${e.min_current??6} A`:null!=e.current?`${t.mode_short[e.mode]} ${e.current} A`:t.mode_short[e.mode]}_renderPanel(e,t){const i=this._t,r=e[t],s=ue(e,t),n=ve(r.mode),a=this._chargerPower(),o=this._entity?.attributes?.charge_mode_options??[],l=o.length>0&&"off"!==r.mode,c=r.charge_mode&&!o.includes(r.charge_mode)?[...o,r.charge_mode]:o;return j`
       <div class="panel">
         <div class="panel-head">
-          <div class="swatch" data-mode=${s.mode}>
-            <ha-icon .icon=${yt[s.mode]}></ha-icon>
+          <div class="swatch" data-mode=${r.mode}>
+            <ha-icon .icon=${xe[r.mode]}></ha-icon>
           </div>
           <div class="panel-title">
-            <div class="range">${r}% – ${s.to}%</div>
-            <div class="sub">${i.mode[s.mode]}</div>
+            <div class="range">${s}% – ${r.to}%</div>
+            <div class="sub">${i.mode[r.mode]}</div>
           </div>
+          ${a?j`<div class="power" title=${i.charger_power} aria-label="${i.charger_power}: ${a}">
+                <ha-icon icon="mdi:ev-station"></ha-icon>${a}
+              </div>`:B}
           <button class="icon-btn" aria-label=${i.close} title=${i.close} @click=${()=>this._selected=null}>
             <ha-icon icon="mdi:close"></ha-icon>
           </button>
@@ -81,45 +188,56 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
 
         <div class="label">${i.mode_label}</div>
         <div class="chips" role="radiogroup" aria-label=${i.mode_label}>
-          ${ht.map(r=>L`<button
-              class="chip ${s.mode===r?"on":""}"
-              data-mode=${r}
+          ${he.map(s=>j`<button
+              class="chip ${r.mode===s?"on":""}"
+              data-mode=${s}
               role="radio"
-              aria-checked=${s.mode===r}
-              @click=${()=>this._edit(function(t,e,i){const s=pt(t),r=s[e],n={to:r.to,mode:i};return"pv_min"===i&&(n.min_current=r.min_current??6),"fast"!==i&&"grid_pv"!==i||null==r.current||(n.current=r.current),s[e]=n,s}(t,e,r))}
+              aria-checked=${r.mode===s}
+              @click=${()=>this._edit(function(e,t,i){const r=pe(e),s=r[t],n={to:s.to,mode:i};return"pv_min"===i&&(n.min_current=s.min_current??6),"fast"!==i&&"grid_pv"!==i||null==s.current||(n.current=s.current),"off"!==i&&s.charge_mode&&(n.charge_mode=s.charge_mode),r[t]=n,r}(e,t,s))}
             >
-              <span class="dot"></span>${i.mode[r]}
+              <span class="dot"></span>${i.mode[s]}
             </button>`)}
         </div>
-        <div class="help">${i.mode_help[s.mode]}</div>
+        <div class="help">${i.mode_help[r.mode]}</div>
 
-        ${n?L`<label class="field">
-              <span class="label">${"min_current"===n?i.min_current:i.current}</span>
-              <input
-                type="number"
-                inputmode="numeric"
-                min=${6}
-                max=${32}
-                step="1"
-                placeholder=${"current"===n?i.current_placeholder:""}
-                .value=${null!=s[n]?String(s[n]):""}
-                @change=${i=>this._edit(function(t,e,i){const s=vt(t[e].mode);if(!s)return t;const r=pt(t),n=Math.round(Number(i));return""!==i.trim()&&Number.isFinite(n)?r[e][s]=Math.min(32,Math.max(6,n)):"min_current"===s?r[e].min_current=6:delete r[e].current,r}(t,e,i.target.value))}
-              />
-              ${"current"===n?L`<span class="help"
-                    >${dt(i.current_hint,{min:6,max:32})}</span
-                  >`:I}
-            </label>`:I}
+        ${l||n?j`<div class="fields">
+              ${l?j`<label class="field">
+                    <span class="label">${i.charge_mode}</span>
+                    <select
+                      @change=${i=>this._edit(function(e,t,i){if("off"===e[t].mode)return e;const r=pe(e);return i?r[t].charge_mode=i:delete r[t].charge_mode,r}(e,t,i.target.value))}
+                    >
+                      <option value="" ?selected=${!r.charge_mode}>${i.charge_mode_keep}</option>
+                      ${c.map(e=>j`<option value=${e} ?selected=${r.charge_mode===e}>
+                          ${i.charge_mode_option[e]??e}
+                        </option>`)}
+                    </select>
+                  </label>`:B}
+              ${n?j`<label class="field">
+                    <span class="label">${"min_current"===n?i.min_current:i.current}</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min=${6}
+                      max=${32}
+                      step="1"
+                      placeholder=${"current"===n?i.current_placeholder:""}
+                      .value=${null!=r[n]?String(r[n]):""}
+                      @change=${i=>this._edit(function(e,t,i){const r=ve(e[t].mode);if(!r)return e;const s=pe(e),n=Math.round(Number(i));return""!==i.trim()&&Number.isFinite(n)?s[t][r]=Math.min(32,Math.max(6,n)):"min_current"===r?s[t].min_current=6:delete s[t].current,s}(e,t,i.target.value))}
+                    />
+                  </label>`:B}
+            </div>`:B}
+        ${"current"===n?j`<span class="help">${de(i.current_hint,{min:6,max:32})}</span>`:B}
 
         <div class="actions">
-          <button class="btn" ?disabled=${!ft(t,e)} @click=${this._split}>
+          <button class="btn" ?disabled=${!ge(e,t)} @click=${this._split}>
             <ha-icon icon="mdi:arrow-split-vertical"></ha-icon>${i.split}
           </button>
-          <button class="btn danger" ?disabled=${t.length<=1} @click=${this._delete}>
+          <button class="btn danger" ?disabled=${e.length<=1} @click=${this._delete}>
             <ha-icon icon="mdi:trash-can-outline"></ha-icon>${i.delete}
           </button>
         </div>
       </div>
-    `}_message(t){return L`<ha-card><div class="message">${t}</div></ha-card>`}}xt.properties={hass:{attribute:!1},_config:{state:!0},_draft:{state:!0},_selected:{state:!0},_saving:{state:!0},_error:{state:!0}},xt.styles=((t,...e)=>{const s=1===t.length?t[0]:e.reduce((e,i,s)=>e+(t=>{if(!0===t._$cssResult$)return t.cssText;if("number"==typeof t)return t;throw Error("Value passed to 'css' function must be a 'css' function result: "+t+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(i)+t[s+1],t[0]);return new r(s,t,i)})`
+    `}_message(e){return j`<ha-card><div class="message">${e}</div></ha-card>`}}we.properties={hass:{attribute:!1},_config:{state:!0},_draft:{state:!0},_selected:{state:!0},_view:{state:!0},_ask:{state:!0},_name:{state:!0},_busy:{state:!0},_error:{state:!0}},we.styles=((e,...t)=>{const r=1===e.length?e[0]:t.reduce((t,i,r)=>t+(e=>{if(!0===e._$cssResult$)return e.cssText;if("number"==typeof e)return e;throw Error("Value passed to 'css' function must be a 'css' function result: "+e+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(i)+e[r+1],e[0]);return new s(r,e,i)})`
     :host {
       --ev-fast: #e5484d;
       --ev-grid-pv: #3b82f6;
@@ -144,7 +262,7 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px 12px;
-      margin-bottom: 30px;
+      margin-bottom: 12px;
     }
     .title {
       flex: 1 1 8em;
@@ -171,7 +289,8 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
     }
     .status ha-icon { --mdc-icon-size: 16px; }
 
-    .bar-wrap { position: relative; padding: 0 2px; }
+    /* Top margin leaves room for the battery label above the bar. */
+    .bar-wrap { position: relative; padding: 0 2px; margin-top: 30px; }
     .bar {
       position: relative;
       height: 56px;
@@ -362,7 +481,22 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
       background: color-mix(in srgb, var(--mode) 22%, transparent);
     }
     .help { display: block; margin-top: 8px; font-size: 0.82em; color: var(--secondary-text-color); }
-    .field { display: block; margin-top: 14px; }
+    .fields { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 14px; }
+    .field { display: block; }
+    input, select {
+      box-sizing: border-box;
+      height: 40px;
+    }
+    select {
+      min-width: 150px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--divider-color, #444);
+      font: inherit;
+      font-weight: 500;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, transparent);
+    }
     input {
       width: 110px;
       padding: 8px 10px;
@@ -414,10 +548,79 @@ const t=globalThis,e=t.ShadowRoot&&(void 0===t.ShadyCSS||t.ShadyCSS.nativeShadow
     .unsaved { flex: 1; font-size: 0.85em; color: var(--secondary-text-color); }
     .error { margin-top: 12px; font-size: 0.9em; color: var(--error-color, #db4437); }
     .message { color: var(--secondary-text-color); }
-  `;class At extends nt{constructor(){super(...arguments),this._config={}}setConfig(t){this._config=t}render(){const t=ct(this.hass?.locale?.language??this.hass?.language),e={entity:t.editor_entity,title:t.editor_title,step:t.editor_step},i=[{name:"entity",required:!0,selector:{entity:{filter:{integration:$t,domain:"sensor"}}}},{name:"title",selector:{text:{}}},{name:"step",selector:{number:{min:1,max:25,step:1,mode:"box"}}}];return L`<ha-form
+
+    /* Live charger power, top right of the range panel. */
+    .power {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.9em;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, transparent);
+      border: 1px solid var(--divider-color, #444);
+    }
+    .power ha-icon { --mdc-icon-size: 16px; }
+
+    /* Profiles */
+    .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--divider-color, #444);
+      font: inherit;
+      font-size: 0.88em;
+      font-weight: 500;
+      color: var(--secondary-text-color);
+      background: transparent;
+      cursor: pointer;
+    }
+    .tab.viewed {
+      color: var(--primary-text-color);
+      border-color: var(--primary-color, #03a9f4);
+      background: color-mix(in srgb, var(--primary-color, #03a9f4) 16%, transparent);
+    }
+    .tab:disabled { opacity: 0.45; cursor: default; }
+    .tab:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: 2px;
+    }
+    .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-note { font-size: 0.85em; font-weight: 400; opacity: 0.8; }
+    .live { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ev-pv-min); }
+    .tab-tools { display: inline-flex; gap: 2px; margin-left: auto; }
+    .icon-btn.small { width: 32px; height: 32px; background: transparent; }
+    .icon-btn.small ha-icon { --mdc-icon-size: 18px; }
+    .icon-btn:disabled { opacity: 0.35; cursor: default; }
+    .notice, .ask {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88em;
+      color: var(--primary-text-color);
+      background: var(--secondary-background-color, transparent);
+    }
+    .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .notice > span { flex: 1 1 12em; }
+    .notice ha-icon { --mdc-icon-size: 18px; flex: none; }
+    .ask-text { display: block; margin-bottom: 8px; font-weight: 500; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn.slim { padding: 6px 12px; font-size: 0.95em; }
+    .chip.plain { padding: 6px 12px; }
+    .chip:disabled { opacity: 0.45; cursor: default; }
+    input.text { flex: 1 1 10em; width: auto; min-width: 0; font-weight: 500; font-size: 1em; }
+  `;class Ae extends ne{constructor(){super(...arguments),this._config={}}setConfig(e){this._config=e}render(){const e=ce(this.hass?.locale?.language??this.hass?.language),t={entity:e.editor_entity,title:e.editor_title,step:e.editor_step},i=[{name:"entity",required:!0,selector:{entity:{filter:{integration:be,domain:"sensor"}}}},{name:"title",selector:{text:{}}},{name:"step",selector:{number:{min:1,max:25,step:1,mode:"box"}}}];return j`<ha-form
       .hass=${this.hass}
       .data=${this._config}
       .schema=${i}
-      .computeLabel=${t=>e[t.name]??t.name}
+      .computeLabel=${e=>t[e.name]??e.name}
       @value-changed=${this._changed}
-    ></ha-form>`}_changed(t){t.stopPropagation(),this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:t.detail.value},bubbles:!0,composed:!0}))}}At.properties={hass:{attribute:!1},_config:{state:!0}},customElements.get(bt)||customElements.define(bt,xt),customElements.get(`${bt}-editor`)||customElements.define(`${bt}-editor`,At);const wt=ct("en"),Et=window.customCards??=[];Et.some(t=>t.type===bt)||Et.push({type:bt,name:wt.card_name,description:wt.card_description,preview:!1,documentationURL:"https://github.com/nmatei/ha-ev-charging-dynamic-power"});
+    ></ha-form>`}_changed(e){e.stopPropagation(),this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:e.detail.value},bubbles:!0,composed:!0}))}}Ae.properties={hass:{attribute:!1},_config:{state:!0}},customElements.get($e)||customElements.define($e,we),customElements.get(`${$e}-editor`)||customElements.define(`${$e}-editor`,Ae);const ke=ce("en"),Ee=window.customCards??=[];Ee.some(e=>e.type===$e)||Ee.push({type:$e,name:ke.card_name,description:ke.card_description,preview:!1,documentationURL:"https://github.com/nmatei/ha-ev-charging-dynamic-power"});

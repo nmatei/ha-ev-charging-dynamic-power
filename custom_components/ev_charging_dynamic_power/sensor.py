@@ -14,14 +14,24 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_platform
+from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
+    ATTR_HOURS,
+    ATTR_NAME,
     ATTR_PLAN,
+    ATTR_PROFILE,
+    ATTR_PROFILES,
+    CONF_CHARGE_MODE_SELECT,
+    CONF_CHARGER_POWER_ENTITY,
     CONF_SOC_ENTITY,
     DOMAIN,
     MODES,
+    SERVICE_ADD_PROFILE,
+    SERVICE_REMOVE_PROFILE,
+    SERVICE_RENAME_PROFILE,
+    SERVICE_SELECT_PROFILE,
     SERVICE_SET_PLAN,
     STATUSES,
 )
@@ -41,8 +51,33 @@ async def async_setup_entry(
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
         SERVICE_SET_PLAN,
-        {vol.Required(ATTR_PLAN): [dict]},
+        {vol.Required(ATTR_PLAN): [dict], vol.Optional(ATTR_PROFILE): cv.string},
         "async_set_plan",
+    )
+    platform.async_register_entity_service(
+        SERVICE_SELECT_PROFILE,
+        {
+            vol.Required(ATTR_PROFILE): cv.string,
+            vol.Optional(ATTR_HOURS): vol.All(
+                vol.Coerce(float), vol.Range(min=0, max=24 * 30)
+            ),
+        },
+        "async_select_profile",
+    )
+    platform.async_register_entity_service(
+        SERVICE_ADD_PROFILE,
+        {vol.Required(ATTR_NAME): cv.string, vol.Optional(ATTR_PLAN): [dict]},
+        "async_add_profile",
+    )
+    platform.async_register_entity_service(
+        SERVICE_RENAME_PROFILE,
+        {vol.Required(ATTR_PROFILE): cv.string, vol.Required(ATTR_NAME): cv.string},
+        "async_rename_profile",
+    )
+    platform.async_register_entity_service(
+        SERVICE_REMOVE_PROFILE,
+        {vol.Required(ATTR_PROFILE): cv.string},
+        "async_remove_profile",
     )
 
 
@@ -51,8 +86,8 @@ class ChargingModeSensor(ControllerEntity, SensorEntity):
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [*MODES, *STATUSES]
-    # The plan is configuration, not history.
-    _unrecorded_attributes = frozenset({ATTR_PLAN})
+    # Plans are configuration, not history.
+    _unrecorded_attributes = frozenset({ATTR_PLAN, ATTR_PROFILES, "charge_mode_options"})
 
     def __init__(self, controller: ChargingController) -> None:
         super().__init__(controller, "charging_mode")
@@ -74,14 +109,46 @@ class ChargingModeSensor(ControllerEntity, SensorEntity):
             "battery_entity": controller.config[CONF_SOC_ENTITY],
             "target_current": controller.target_current,
             "last_error": controller.adapter.last_error,
+            ATTR_PROFILES: [profile.as_dict() for profile in controller.profiles],
+            "active_profile": controller.active_id,
+            "revert_to": controller.revert_to,
+            "revert_at": (
+                controller.revert_at.isoformat() if controller.revert_at else None
+            ),
+            "charger_power_entity": controller.config.get(CONF_CHARGER_POWER_ENTITY),
+            "charge_mode_options": self._charge_mode_options(),
         }
         if index is not None:
             attrs["segment_from"] = segment_start(controller.plan, index)
             attrs["segment_to"] = controller.plan[index].to
         return attrs
 
-    async def async_set_plan(self, plan: list[dict[str, Any]]) -> None:
-        await self.controller.async_set_plan(plan)
+    def _charge_mode_options(self) -> list[str]:
+        """Options of the charger's charge-mode select, for the card."""
+        entity_id = self.controller.config.get(CONF_CHARGE_MODE_SELECT)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return list(state.attributes.get("options") or []) if state else []
+
+    async def async_set_plan(
+        self, plan: list[dict[str, Any]], profile: str | None = None
+    ) -> None:
+        await self.controller.async_set_plan(plan, profile)
+
+    async def async_select_profile(
+        self, profile: str, hours: float | None = None
+    ) -> None:
+        await self.controller.async_select_profile(profile, hours)
+
+    async def async_add_profile(
+        self, name: str, plan: list[dict[str, Any]] | None = None
+    ) -> None:
+        await self.controller.async_add_profile(name, plan)
+
+    async def async_rename_profile(self, profile: str, name: str) -> None:
+        await self.controller.async_rename_profile(profile, name)
+
+    async def async_remove_profile(self, profile: str) -> None:
+        await self.controller.async_remove_profile(profile)
 
 
 class TargetCurrentSensor(ControllerEntity, SensorEntity):

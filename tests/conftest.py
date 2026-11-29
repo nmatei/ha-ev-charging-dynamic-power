@@ -39,6 +39,20 @@ class Calls:
         for service in ("turn_on", "turn_off"):
             self.hass.services.async_register("switch", service, self._switch)
         self.hass.services.async_register("number", "set_value", self._number)
+        assert await async_setup_component(self.hass, "select", {})
+        self.hass.services.async_register("select", "select_option", self._select)
+
+    async def _select(self, call: ServiceCall) -> None:
+        entity_id = call.data["entity_id"]
+        own = self.hass.data["select"].get_entity(entity_id)
+        if own is not None:
+            await own.async_select_option(call.data["option"])
+            return
+        self.log.append((entity_id, "select_option", call.data["option"]))
+        old = self.hass.states.get(entity_id)
+        self.hass.states.async_set(
+            entity_id, call.data["option"], old.attributes if old else None
+        )
 
     async def _switch(self, call: ServiceCall) -> None:
         entity_id = call.data["entity_id"]

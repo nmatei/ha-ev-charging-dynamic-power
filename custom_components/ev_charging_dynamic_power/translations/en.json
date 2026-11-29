@@ -33,17 +33,19 @@
           "grid_power_entity": "Grid power (smart meter)",
           "invert_grid": "Invert the smart meter sign",
           "phases": "Phases the car charges on",
-          "max_current": "Maximum charging current"
+          "max_current": "Maximum charging current",
+          "charge_mode_select": "Charge mode select"
         },
         "data_description": {
           "plug_entity": "Nothing is changed on the charger while no car is plugged in. Leave empty to always assume a car is connected.",
           "car_charging_switch": "Only for cars that need to be told to start (e.g. MG). Leave empty otherwise.",
           "v2c_host": "Used to switch the charger between \"PV + minimum power\" and \"PV exclusive\". Leave empty to keep whichever mode is set in the V2C app.",
           "v2c_swap_pv_modes": "Turn on if \"PV + minimum power\" and \"PV exclusive\" come out reversed on your charger.",
-          "charger_power_entity": "Without it, the charger is assumed to draw exactly the current it was given.",
+          "charger_power_entity": "Shown on the dashboard card. Without it, a charger regulated by this integration is assumed to draw exactly the current it was given.",
           "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting.",
           "invert_grid": "Turn on if your meter reports export as a positive value.",
-          "max_current": "Used for fast charging. Leave empty to use the charger's own maximum."
+          "max_current": "Used for fast charging. Leave empty to use the charger's own maximum.",
+          "charge_mode_select": "Optional. A select on the charger (for example single / three phase on a V2C) that each battery range can set."
         }
       }
     }
@@ -68,17 +70,19 @@
           "grid_power_entity": "Grid power (smart meter)",
           "invert_grid": "Invert the smart meter sign",
           "phases": "Phases the car charges on",
-          "max_current": "Maximum charging current"
+          "max_current": "Maximum charging current",
+          "charge_mode_select": "Charge mode select"
         },
         "data_description": {
           "plug_entity": "Nothing is changed on the charger while no car is plugged in. Leave empty to always assume a car is connected.",
           "car_charging_switch": "Only for cars that need to be told to start (e.g. MG). Leave empty otherwise.",
           "v2c_host": "Used to switch the charger between \"PV + minimum power\" and \"PV exclusive\". Leave empty to keep whichever mode is set in the V2C app.",
           "v2c_swap_pv_modes": "Turn on if \"PV + minimum power\" and \"PV exclusive\" come out reversed on your charger.",
-          "charger_power_entity": "Without it, the charger is assumed to draw exactly the current it was given.",
+          "charger_power_entity": "Shown on the dashboard card. Without it, a charger regulated by this integration is assumed to draw exactly the current it was given.",
           "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting.",
           "invert_grid": "Turn on if your meter reports export as a positive value.",
-          "max_current": "Used for fast charging. Leave empty to use the charger's own maximum."
+          "max_current": "Used for fast charging. Leave empty to use the charger's own maximum.",
+          "charge_mode_select": "Optional. A select on the charger (for example single / three phase on a V2C) that each battery range can set."
         }
       }
     }
@@ -100,6 +104,11 @@
     }
   },
   "entity": {
+    "select": {
+      "profile": {
+        "name": "Charging profile"
+      }
+    },
     "sensor": {
       "charging_mode": {
         "name": "Charging mode",
@@ -127,11 +136,67 @@
   "services": {
     "set_plan": {
       "name": "Set charging plan",
-      "description": "Replaces the charging plan: battery-level segments, each with a charging mode.",
+      "description": "Replaces the charging plan of a profile: battery-level segments, each with a charging mode.",
       "fields": {
         "plan": {
           "name": "Plan",
-          "description": "Ordered list of segments. Each has \"to\" (battery % where it ends; the last one must be 100), \"mode\" (fast, grid_pv, pv_min, pv_only, off) and optionally \"current\" or \"min_current\" in amps."
+          "description": "Ordered list of segments. Each has \"to\" (battery % where it ends; the last one must be 100), \"mode\" (fast, grid_pv, pv_min, pv_only, off) and optionally \"current\" or \"min_current\" in amps and \"charge_mode\"."
+        },
+        "profile": {
+          "name": "Profile",
+          "description": "Name or id of the profile to change. Leave empty for the active one."
+        }
+      }
+    },
+    "select_profile": {
+      "name": "Select charging profile",
+      "description": "Activates a profile, permanently or for a number of hours after which the previous profile comes back.",
+      "fields": {
+        "profile": {
+          "name": "Profile",
+          "description": "Name or id of the profile to activate."
+        },
+        "hours": {
+          "name": "Hours",
+          "description": "How long to keep it active. Leave empty to keep it until changed."
+        }
+      }
+    },
+    "add_profile": {
+      "name": "Add charging profile",
+      "description": "Creates a profile. It starts as a copy of the active plan unless a plan is given.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name of the new profile."
+        },
+        "plan": {
+          "name": "Plan",
+          "description": "Optional plan, in the same format as for \"Set charging plan\"."
+        }
+      }
+    },
+    "rename_profile": {
+      "name": "Rename charging profile",
+      "description": "Changes the name of a profile.",
+      "fields": {
+        "profile": {
+          "name": "Profile",
+          "description": "Name or id of the profile."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The new name."
+        }
+      }
+    },
+    "remove_profile": {
+      "name": "Remove charging profile",
+      "description": "Deletes a profile. The last remaining profile cannot be deleted.",
+      "fields": {
+        "profile": {
+          "name": "Profile",
+          "description": "Name or id of the profile."
         }
       }
     }
