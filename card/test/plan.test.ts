@@ -8,6 +8,7 @@ import {
   samePlan,
   setChargeMode,
   setCurrent,
+  setHours,
   setMode,
   splitSegment,
   type Segment,
@@ -134,4 +135,32 @@ test('charge mode is kept across modes except "no charging", and can be cleared'
   const off = plan();
   assert.equal(setChargeMode(off, 4, 'threephasic'), off);
   assert.equal(samePlan(p, plan()), false);
+});
+
+test('hours can be set, cleared, and are refused when unusable', () => {
+  const p = setHours(plan(), 1, { start: '07:00', end: 'sunset' });
+  assert.deepEqual([p[1].start, p[1].end], ['07:00', 'sunset']);
+  assert.equal(samePlan(p, plan()), false);
+  const cleared = setHours(p, 1, null);
+  assert.equal('start' in cleared[1] || 'end' in cleared[1], false);
+  assert.equal(samePlan(cleared, plan()), true);
+  for (const bad of [
+    { start: '07:00', end: '07:00' },
+    { start: 'sunset', end: 'sunset' },
+    { start: '7:00', end: '21:00' },
+    { start: '25:00', end: '21:00' },
+    { start: '', end: '21:00' },
+  ]) {
+    assert.equal(setHours(p, 1, bad), p);
+  }
+});
+
+test('hours belong only to modes that charge under our control', () => {
+  const p = setHours(plan(), 1, { start: '22:00', end: '06:00' });
+  assert.equal(setMode(p, 1, 'fast')[1].start, '22:00');
+  assert.equal('start' in setMode(p, 1, 'off')[1], false);
+  assert.equal('start' in setMode(p, 1, 'schedule')[1], false);
+  assert.deepEqual(setMode(p, 1, 'schedule')[1], { to: 60, mode: 'schedule' });
+  const off = plan();
+  assert.equal(setHours(off, 4, { start: '07:00', end: '21:00' }), off);
 });

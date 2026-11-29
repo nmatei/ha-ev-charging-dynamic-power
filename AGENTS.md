@@ -37,7 +37,7 @@ CI also runs `hassfest` and the HACS validation (`.github/workflows/validate.yml
   - `frontend/` — the built card. `brand/` — icon.
 - `card/` — card source (`src/`), logic tests (`test/*.test.ts`), manual test page (`test/test-page.html`).
 - `tests/` — integration tests.
-- `docs/` — the owner's original requirements (Romanian) and reference screenshots. Background, not a spec to keep in sync.
+- `docs/requirements.md` — what the owner has asked for, in Romanian: the original brief plus every later request. Kept up to date (see Repository etiquette). `docs/examples/` — reference screenshots.
 
 Do not touch:
 - `custom_components/.../frontend/ev-charging-plan-card.js` by hand — it is build output.
@@ -74,11 +74,15 @@ Upstream: the card (through the *Charging mode* sensor's attributes and the inte
 - A config entry created before a setting existed lacks its key; one where the user cleared the field has the key set to `None`. `with_discovered_defaults` fills only the first case. Add new optional settings to `LATER_ADDED_KEYS` rather than treating `None` as missing.
 - Two enabled instances must never drive the same charger: enabling one disables the others with the same `charger_key`, and a second instance starts disabled.
 - A timed profile stores its end time (`revert.at`), not a duration, so a restart neither extends nor loses it.
+- Everything an adapter writes on the charger is listed in its `_owned_entities`, so the snapshot taken on enabling can put it back on disabling. An adapter that starts writing a new entity adds it there.
+- A segment outside its hours is turned into `off` by the controller before it reaches the adapter; adapters never look at the clock.
 - The version is the same in `manifest.json`, `const.py` (`VERSION`), `card/package.json` and `card/package-lock.json`.
 
 ## Repository etiquette
 Observed from history; nothing enforces it.
 - One branch, `master`. Commits go straight to it and are pushed to `origin` (`github.com/nmatei/ha-ev-charging-dynamic-power`).
+- **Ask the owner before every commit and push.** Make and verify the change in the working tree, say what changed, then ask.
+- When the owner asks for a feature, finish by adding what they asked for to `docs/requirements.md`, as requirements, in Romanian. Record the request, not the implementation.
 - Commit subject in the imperative, a body saying why when it is not obvious.
 - Pushing a tag `vX.Y.Z` that matches `version` in `manifest.json` publishes a GitHub release (`release.yml`). No release has been tagged yet.
 
@@ -97,7 +101,10 @@ Observed from history; nothing enforces it.
 ## Domain context
 - **Plan** — ordered segments covering 0–100 % battery. A segment is defined by where it ends (`to`); it starts where the previous one ends.
 - **Segment / range** — "segment" in code, "range" in the card's text.
-- **Mode** — `fast`, `grid_pv` (fixed current), `pv_min` (solar surplus, never under a minimum current), `pv_only` (solar surplus only), `off`.
+- **Mode** — `fast`, `grid_pv` (fixed current), `pv_min` (solar surplus, never under a minimum current), `pv_only` (solar surplus only), `schedule` (the charger follows the schedule from its own app; only adapters with `supports_schedule`), `off`.
+- **Hours** — optional `start` / `end` on a segment (`"HH:MM"`, `sunrise`, `sunset`). Outside them the segment is applied as `off`; `outside_hours` on the sensor says so.
+- **Disabled** — not a stored profile but selectable like one (`DISABLED_PROFILE_ID`): the integration lets go of the charger. It is the same thing as `enabled = False` and the "Follow charging plan" switch.
+- **Snapshot** — the charger's settings recorded when an instance takes control, restored when it is disabled.
 - **Charge mode** — unrelated to Mode: the charger's own selector (single / three phase on a V2C) that a segment may set.
 - **Profile** — a named plan. One is active; it can be activated for a number of hours, after which the previous one returns.
 - **Instance / pair** — one config entry: one car + one charger.

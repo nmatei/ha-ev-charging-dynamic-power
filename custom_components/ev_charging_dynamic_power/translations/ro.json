@@ -111,12 +111,13 @@
         "state": {
           "fast": "Încărcare rapidă",
           "grid_pv": "Rețea + PV",
-          "pv_min": "PV + putere minimă",
+          "pv_min": "PV + putere min",
           "pv_only": "PV exclusiv",
           "off": "Fără încărcare",
           "disabled": "Dezactivat",
           "unplugged": "Neconectată",
-          "waiting": "Se așteaptă date"
+          "waiting": "Se așteaptă date",
+          "schedule": "Programul stației"
         }
       },
       "target_current": {

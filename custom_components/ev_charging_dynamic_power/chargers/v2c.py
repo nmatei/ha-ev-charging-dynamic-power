@@ -34,8 +34,10 @@ from ..const import (
     MODE_GRID_PV,
     MODE_OFF,
     MODE_PV_MIN,
+    MODE_SCHEDULE,
     V2C_MODE_PV_MIN,
     V2C_MODE_PV_ONLY,
+    V2C_MODE_SCHEDULE,
 )
 from ..discovery import v2c_host
 from ..plan import Segment
@@ -53,6 +55,8 @@ MODE_RETRY_SECONDS = 60
 
 class V2CAdapter(ChargerAdapter):
     """Native-regulation adapter for V2C Trydan."""
+
+    supports_schedule = True
 
     def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
         super().__init__(hass, config)
@@ -81,7 +85,32 @@ class V2CAdapter(ChargerAdapter):
             self.hass, self.config.get(CONF_CHARGER_ENTITY)
         ) or self.config.get(CONF_V2C_HOST)
 
+    @property
+    def _owned_entities(self) -> list[str]:
+        own = [self._intensity, self._min_intensity, self._dynamic, self._pause]
+        return [*super()._owned_entities, *(e for e in own if e)]
+
+    async def async_snapshot(self) -> dict[str, Any]:
+        snapshot = await super().async_snapshot()
+        mode = await self._read_power_mode()
+        if mode is not None:
+            snapshot["power_mode"] = mode
+        return snapshot
+
+    async def async_restore(self, snapshot: dict[str, Any] | None) -> None:
+        # With nothing recorded (the instance was already running when
+        # snapshots were introduced) the app's schedule is the best guess at
+        # how the charger was set up.
+        mode = (snapshot or {}).get("power_mode", V2C_MODE_SCHEDULE)
+        self._confirmed_mode = None
+        self._failed_at = 0.0
+        await self._ensure_power_mode(int(mode))
+        await super().async_restore(snapshot)
+        self._confirmed_mode = None
+
     def _power_mode_value(self, mode: str) -> int:
+        if mode == MODE_SCHEDULE:
+            return V2C_MODE_SCHEDULE
         pv_min, pv_only = V2C_MODE_PV_MIN, V2C_MODE_PV_ONLY
         if self.config.get(CONF_V2C_SWAP_PV_MODES):
             pv_min, pv_only = pv_only, pv_min
@@ -114,7 +143,9 @@ class V2CAdapter(ChargerAdapter):
             self.target_current = amps
             await self._set_switch(self._dynamic, False)
             await self._set_number(self._intensity, amps)
-        else:  # PV modes: the charger modulates between its min and max
+        else:
+            # PV modes: the charger modulates between its min and max.
+            # Schedule: it follows the profiles set up in its own app.
             self.target_current = None
             await self._ensure_power_mode(self._power_mode_value(mode))
             if mode == MODE_PV_MIN:
@@ -127,6 +158,24 @@ class V2CAdapter(ChargerAdapter):
         self.last_error = error or (self._power_mode_error if pv_mode else None)
 
     # --- local HTTP API ------------------------------------------------------
+
+    async def _read_power_mode(self) -> int | None:
+        """The charger's DynamicPowerMode, or None when it cannot be read."""
+        host = self._host
+        if not host:
+            return None
+        try:
+            # Reading the body releases the connection, so no context manager.
+            resp = await async_get_clientsession(self.hass).get(
+                f"http://{host}/RealTimeData", timeout=HTTP_TIMEOUT
+            )
+            resp.raise_for_status()
+            data = await resp.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
+            _LOGGER.debug("V2C RealTimeData not read from %s: %s", host, err)
+            return None
+        mode = data.get("DynamicPowerMode")
+        return mode if isinstance(mode, int) else None
 
     async def _ensure_power_mode(self, wanted: int) -> None:
         """Make sure the charger's DynamicPowerMode is ``wanted``."""
@@ -144,7 +193,6 @@ class V2CAdapter(ChargerAdapter):
 
         session = async_get_clientsession(self.hass)
         try:
-            # Reading the body releases the connection, so no context manager.
             resp = await session.get(
                 f"http://{host}/RealTimeData", timeout=HTTP_TIMEOUT
             )

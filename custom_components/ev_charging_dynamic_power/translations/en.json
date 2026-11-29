@@ -111,12 +111,13 @@
         "state": {
           "fast": "Fast charge",
           "grid_pv": "Grid + PV",
-          "pv_min": "PV + minimum power",
+          "pv_min": "PV + min power",
           "pv_only": "PV exclusive",
           "off": "No charging",
           "disabled": "Disabled",
           "unplugged": "Unplugged",
-          "waiting": "Waiting for data"
+          "waiting": "Waiting for data",
+          "schedule": "Charger schedule"
         }
       },
       "target_current": {

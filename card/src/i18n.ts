@@ -47,28 +47,51 @@ interface Strings {
   activate: string;
   activate_for: string;
   forever: string;
-  hours: string;
+  n_hours: string;
   until: string;
   keep: string;
   save_first: string;
   editing_inactive: string;
+  hours: string;
+  hours_all: string;
+  hours_custom: string;
+  hours_from: string;
+  hours_to: string;
+  hours_help: string;
+  at_time: string;
+  sunrise: string;
+  sunset: string;
+  outside_hours: string;
+  disabled: string;
+  disabled_help: string;
+  disable: string;
+  disable_for: string;
 }
 
 const en: Strings = {
   mode: {
     fast: 'Fast charge',
     grid_pv: 'Grid + PV',
-    pv_min: 'PV + minimum power',
+    pv_min: 'PV + min power',
     pv_only: 'PV exclusive',
+    schedule: 'Charger schedule',
     off: 'No charging',
   },
-  mode_short: { fast: 'Fast', grid_pv: 'Grid + PV', pv_min: 'PV + min', pv_only: 'PV only', off: 'Off' },
-  mode_tiny: { fast: 'Fast', grid_pv: 'Grid', pv_min: 'PV', pv_only: 'PV', off: 'Off' },
+  mode_short: {
+    fast: 'Fast',
+    grid_pv: 'Grid + PV',
+    pv_min: 'PV + min',
+    pv_only: 'PV only',
+    schedule: 'Schedule',
+    off: 'Off',
+  },
+  mode_tiny: { fast: 'Fast', grid_pv: 'Grid', pv_min: 'PV', pv_only: 'PV', schedule: 'Sched', off: 'Off' },
   mode_help: {
     fast: 'Charges at full power, from the grid if needed.',
     grid_pv: 'Charges at a fixed current, combining grid and solar.',
     pv_min: 'Uses the solar surplus; when it is not enough, charges at the minimum current below.',
     pv_only: 'Charges only from the solar surplus. Without surplus it does not charge.',
+    schedule: 'The charger follows the schedule set up in its own app. Nothing else is changed on it.',
     off: 'The car does not charge in this battery range.',
   },
   status: { disabled: 'Disabled', unplugged: 'Unplugged', waiting: 'Waiting for data' },
@@ -112,28 +135,52 @@ const en: Strings = {
   activate: 'Activate',
   activate_for: 'Activate “{name}” for:',
   forever: 'Until I change it',
-  hours: '{n} h',
+  n_hours: '{n} h',
   until: 'Active until {time}, then back to “{name}”.',
   keep: 'Keep it active',
   save_first: 'Save or cancel your changes first',
   editing_inactive: 'You are editing “{name}”, which is not the active profile.',
+  hours: 'Active hours',
+  hours_all: 'All day',
+  hours_custom: 'Only between',
+  hours_from: 'Start',
+  hours_to: 'Stop',
+  hours_help: 'Outside these hours the car does not charge in this range.',
+  at_time: 'At a time',
+  sunrise: 'Sunrise',
+  sunset: 'Sunset',
+  outside_hours: 'Outside active hours',
+  disabled: 'Disabled',
+  disabled_help:
+    'The charger is left alone and its settings are put back as they were before. Set it up by hand or in its own app; nothing here will change it.',
+  disable: 'Disable',
+  disable_for: 'Leave the charger alone for:',
 };
 
 const ro: Strings = {
   mode: {
     fast: 'Încărcare rapidă',
     grid_pv: 'Rețea + PV',
-    pv_min: 'PV + putere minimă',
+    pv_min: 'PV + putere min',
     pv_only: 'PV exclusiv',
+    schedule: 'Programul stației',
     off: 'Fără încărcare',
   },
-  mode_short: { fast: 'Rapid', grid_pv: 'Rețea + PV', pv_min: 'PV + min', pv_only: 'Doar PV', off: 'Oprit' },
-  mode_tiny: { fast: 'Rapid', grid_pv: 'Rețea', pv_min: 'PV', pv_only: 'PV', off: 'Oprit' },
+  mode_short: {
+    fast: 'Rapid',
+    grid_pv: 'Rețea + PV',
+    pv_min: 'PV + min',
+    pv_only: 'Doar PV',
+    schedule: 'Program',
+    off: 'Oprit',
+  },
+  mode_tiny: { fast: 'Rapid', grid_pv: 'Rețea', pv_min: 'PV', pv_only: 'PV', schedule: 'Prog', off: 'Oprit' },
   mode_help: {
     fast: 'Încarcă la putere maximă, din rețea dacă e nevoie.',
     grid_pv: 'Încarcă la un curent fix, combinând rețeaua cu panourile.',
     pv_min: 'Folosește surplusul solar; când nu ajunge, încarcă la curentul minim de mai jos.',
     pv_only: 'Încarcă doar din surplusul solar. Fără surplus nu încarcă.',
+    schedule: 'Stația urmează programul setat în aplicația ei. Nimic altceva nu se schimbă pe ea.',
     off: 'Mașina nu se încarcă în acest interval al bateriei.',
   },
   status: { disabled: 'Dezactivat', unplugged: 'Neconectată', waiting: 'Se așteaptă date' },
@@ -177,11 +224,26 @@ const ro: Strings = {
   activate: 'Activează',
   activate_for: 'Activează „{name}” pentru:',
   forever: 'Până îl schimb eu',
-  hours: '{n} h',
+  n_hours: '{n} h',
   until: 'Activ până la {time}, apoi revine la „{name}”.',
   keep: 'Păstrează-l activ',
   save_first: 'Salvează sau anulează modificările mai întâi',
   editing_inactive: 'Editezi „{name}”, care nu este profilul activ.',
+  hours: 'Ore active',
+  hours_all: 'Toată ziua',
+  hours_custom: 'Doar între',
+  hours_from: 'Start',
+  hours_to: 'Stop',
+  hours_help: 'În afara acestor ore mașina nu se încarcă în acest interval.',
+  at_time: 'La o oră',
+  sunrise: 'Răsărit',
+  sunset: 'Apus',
+  outside_hours: 'În afara orelor active',
+  disabled: 'Dezactivat',
+  disabled_help:
+    'Stația e lăsată în pace, iar setările ei sunt puse înapoi cum erau înainte. O configurezi manual sau din aplicația ei; nimic de aici nu o mai schimbă.',
+  disable: 'Dezactivează',
+  disable_for: 'Lasă stația în pace pentru:',
 };
 
 const LANGUAGES: Record<string, Strings> = { en, ro };

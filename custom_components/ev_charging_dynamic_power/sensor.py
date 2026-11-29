@@ -110,7 +110,12 @@ class ChargingModeSensor(ControllerEntity, SensorEntity):
             "target_current": controller.target_current,
             "last_error": controller.adapter.last_error,
             ATTR_PROFILES: [profile.as_dict() for profile in controller.profiles],
-            "active_profile": controller.active_id,
+            # "disabled" while the integration is leaving the charger alone;
+            # last_profile is then the one it will resume with.
+            "active_profile": controller.current_id,
+            "last_profile": controller.active_id,
+            "outside_hours": controller.outside_hours,
+            "supports_schedule": controller.adapter.supports_schedule,
             "revert_to": controller.revert_to,
             "revert_at": (
                 controller.revert_at.isoformat() if controller.revert_at else None

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charging_dynamic_power"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 PLATFORMS = ["select", "sensor", "switch"]
 
@@ -48,7 +48,15 @@ MODE_GRID_PV = "grid_pv"
 MODE_PV_MIN = "pv_min"
 MODE_PV_ONLY = "pv_only"
 MODE_OFF = "off"
-MODES = [MODE_FAST, MODE_GRID_PV, MODE_PV_MIN, MODE_PV_ONLY, MODE_OFF]
+# The charger follows the schedule configured in its own app; we only hand
+# control back to it. Offered for chargers that have one (V2C).
+MODE_SCHEDULE = "schedule"
+MODES = [MODE_FAST, MODE_GRID_PV, MODE_PV_MIN, MODE_PV_ONLY, MODE_SCHEDULE, MODE_OFF]
+
+# A segment may be limited to part of the day. Each end of that window is a
+# clock time ("07:30") or one of these.
+SUNRISE = "sunrise"
+SUNSET = "sunset"
 
 # Controller statuses reported when no segment is being applied.
 STATUS_DISABLED = "disabled"
@@ -71,6 +79,7 @@ TICK_SECONDS = 10
 # confirmed on a Trydan with firmware 2.5.2 (charging at the minimum current
 # with no solar production). The ``v2c_swap_pv_modes`` option swaps them for
 # firmware that behaves the other way.
+V2C_MODE_SCHEDULE = 0  # "timed power": the profiles set up in the V2C app
 V2C_MODE_PV_MIN = 2
 V2C_MODE_PV_ONLY = 3
 
@@ -86,6 +95,10 @@ ATTR_NAME = "name"
 ATTR_HOURS = "hours"
 
 DEFAULT_PROFILE_NAME = "Default"
+# Not a stored profile: selecting it makes the integration let go of the
+# charger. Shown next to the profiles so it can be chosen, and timed, like one.
+DISABLED_PROFILE_ID = "disabled"
+DISABLED_PROFILE_NAME = "Disabled"
 MAX_PROFILES = 8
 
 CARD_FILENAME = "ev-charging-plan-card.js"

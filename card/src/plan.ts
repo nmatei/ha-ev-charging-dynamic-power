@@ -3,7 +3,7 @@
 // integration (plan.py): contiguous segments, strictly increasing ends, the
 // last one ending at 100.
 
-export type Mode = 'fast' | 'grid_pv' | 'pv_min' | 'pv_only' | 'off';
+export type Mode = 'fast' | 'grid_pv' | 'pv_min' | 'pv_only' | 'schedule' | 'off';
 
 export interface Segment {
   to: number;
@@ -12,9 +12,18 @@ export interface Segment {
   min_current?: number;
   /** Option of the charger's charge-mode select (e.g. single / three phase). */
   charge_mode?: string;
+  /**
+   * Hours of the day the mode applies in; outside them the car does not
+   * charge. Both set or both absent. "HH:MM", "sunrise" or "sunset".
+   */
+  start?: string;
+  end?: string;
 }
 
-export const MODES: Mode[] = ['fast', 'grid_pv', 'pv_min', 'pv_only', 'off'];
+export const MODES: Mode[] = ['fast', 'grid_pv', 'pv_min', 'pv_only', 'schedule', 'off'];
+
+/** Modes that charge under our control, and so can be limited to hours of the day. */
+export const hasHours = (mode: Mode): boolean => mode !== 'off' && mode !== 'schedule';
 export const MAX_SEGMENTS = 10;
 /** Narrowest range the card lets you make, in battery %: anything smaller is too small to tap. */
 export const MIN_WIDTH = 5;
@@ -34,6 +43,10 @@ function normalise(s: Segment): Segment {
   if (s.current != null) out.current = s.current;
   if (s.min_current != null) out.min_current = s.min_current;
   if (s.charge_mode) out.charge_mode = s.charge_mode;
+  if (s.start && s.end) {
+    out.start = s.start;
+    out.end = s.end;
+  }
   return out;
 }
 
@@ -89,6 +102,11 @@ export function setMode(plan: Segment[], index: number, mode: Mode): Segment[] {
   if ((mode === 'fast' || mode === 'grid_pv') && old.current != null) segment.current = old.current;
   // "No charging" only pauses the charger, so a charge mode means nothing there.
   if (mode !== 'off' && old.charge_mode) segment.charge_mode = old.charge_mode;
+  // Neither "no charging" nor the charger's own schedule has hours of ours.
+  if (hasHours(mode) && old.start && old.end) {
+    segment.start = old.start;
+    segment.end = old.end;
+  }
   next[index] = segment;
   return next;
 }
@@ -122,5 +140,32 @@ export function setChargeMode(plan: Segment[], index: number, value: string): Se
   const next = clonePlan(plan);
   if (value) next[index].charge_mode = value;
   else delete next[index].charge_mode;
+  return next;
+}
+
+/** Hours given to a range when "only between" is first chosen. */
+export const DEFAULT_HOURS = { start: '07:00', end: '21:00' };
+
+const MOMENT = /^(([01]\d|2[0-3]):[0-5]\d|sunrise|sunset)$/;
+
+/**
+ * Limit a segment to hours of the day, or pass null for all day. Returns the
+ * same plan when the hours are not usable (malformed, or start equal to end).
+ */
+export function setHours(
+  plan: Segment[],
+  index: number,
+  hours: { start: string; end: string } | null,
+): Segment[] {
+  if (!hasHours(plan[index].mode)) return plan;
+  const next = clonePlan(plan);
+  if (!hours) {
+    delete next[index].start;
+    delete next[index].end;
+    return next;
+  }
+  if (!MOMENT.test(hours.start) || !MOMENT.test(hours.end) || hours.start === hours.end) return plan;
+  next[index].start = hours.start;
+  next[index].end = hours.end;
   return next;
 }

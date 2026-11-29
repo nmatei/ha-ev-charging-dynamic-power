@@ -4,15 +4,18 @@ import {
   MAX_CURRENT,
   MAX_SEGMENTS,
   MIN_CURRENT,
+  DEFAULT_HOURS,
   MODES,
   canSplit,
   currentField,
   deleteSegment,
+  hasHours,
   moveBoundary,
   samePlan,
   segmentFrom,
   setChargeMode,
   setCurrent,
+  setHours,
   setMode,
   splitSegment,
   type Mode,
@@ -22,6 +25,8 @@ import {
 const DOMAIN = 'ev_charging_dynamic_power';
 const CARD = 'ev-charging-plan-card';
 const MAX_PROFILES = 8;
+/** Not a stored profile: selecting it makes the integration let go of the charger. */
+const DISABLED = 'disabled';
 /** Choices offered when activating a profile; 0 = no time limit. */
 const DURATIONS = [0, 1, 2, 4, 8, 12, 24];
 
@@ -30,6 +35,7 @@ const ICONS: Record<Mode, string> = {
   grid_pv: 'mdi:transmission-tower',
   pv_min: 'mdi:solar-power',
   pv_only: 'mdi:white-balance-sunny',
+  schedule: 'mdi:calendar-clock',
   off: 'mdi:power',
 };
 
@@ -142,7 +148,7 @@ class EvChargingPlanCard extends LitElement {
       }
     }
     // The viewed profile was deleted (here or elsewhere): follow the active one.
-    if (this._view && !profiles.some((p) => p.id === this._view)) {
+    if (this._view && this._view !== DISABLED && !profiles.some((p) => p.id === this._view)) {
       this._view = null;
       this._draft = null;
     }
@@ -174,13 +180,24 @@ class EvChargingPlanCard extends LitElement {
     return Array.isArray(attrs?.plan) ? [{ id: '', name: '', plan: attrs.plan as Segment[] }] : [];
   }
 
+  /** Profiles plus "Disabled", which is selected and timed like one. */
+  private get _tabs(): Profile[] {
+    const profiles = this._profiles;
+    if (profiles.length === 1 && !profiles[0].id) return profiles; // no profile support
+    return [...profiles, { id: DISABLED, name: this._t.disabled, plan: [] }];
+  }
+
+  private get _viewingDisabled(): boolean {
+    return this._viewed?.id === DISABLED;
+  }
+
   private get _activeId(): string {
     return (this._entity?.attributes?.active_profile as string) ?? this._profiles[0]?.id ?? '';
   }
 
   private get _viewed(): Profile | undefined {
     const id = this._view ?? this._activeId;
-    return this._profiles.find((p) => p.id === id) ?? this._profiles[0];
+    return this._tabs.find((p) => p.id === id) ?? this._profiles[0];
   }
 
   private get _viewingActive(): boolean {
@@ -370,13 +387,14 @@ class EvChargingPlanCard extends LitElement {
       String(entity.attributes.friendly_name ?? '').replace(/\s*(Charging mode|Mod de încărcare)$/i, '');
     const active = this._viewingActive ? (entity.attributes.active_segment as number | null) : null;
     const state = entity.state as string;
-    const stateLabel = (MODES as string[]).includes(state)
-      ? t.mode[state as Mode]
-      : (t.status[state] ?? state);
+    const outsideHours = state === 'off' && entity.attributes.outside_hours === true;
+    const stateLabel = outsideHours
+      ? t.outside_hours
+      : (MODES as string[]).includes(state)
+        ? t.mode[state as Mode]
+        : (t.status[state] ?? state);
     const selected = this._selected !== null && this._selected < plan.length ? this._selected : null;
     const power = this._chargerPower();
-    const rows = thumbRows(plan, THUMB_CLEARANCE);
-    const narrowRows = thumbRows(plan, THUMB_CLEARANCE_NARROW);
 
     return html`
       <ha-card>
@@ -388,15 +406,47 @@ class EvChargingPlanCard extends LitElement {
               </div>`
             : nothing}
           <div class="status" data-mode=${state}>
-            ${(MODES as string[]).includes(state)
-              ? html`<ha-icon .icon=${ICONS[state as Mode]}></ha-icon>`
-              : nothing}
+            ${outsideHours
+              ? html`<ha-icon icon="mdi:clock-outline"></ha-icon>`
+              : (MODES as string[]).includes(state)
+                ? html`<ha-icon .icon=${ICONS[state as Mode]}></ha-icon>`
+                : nothing}
             <span>${stateLabel}</span>
           </div>
         </div>
 
         ${this._renderProfiles()}
+        ${this._viewingDisabled
+          ? html`<div class="disabled-note">
+              <ha-icon icon="mdi:hand-back-right-off-outline"></ha-icon>
+              <span>${t.disabled_help}</span>
+            </div>`
+          : this._renderBar(plan, selected, active, hasSoc, soc)}
+        ${this._error ? html`<div class="error" role="alert">${this._error}</div>` : nothing}
+        ${this._dirty
+          ? html`<div class="footer">
+              <span class="unsaved">${t.unsaved}</span>
+              <button class="btn" ?disabled=${this._busy} @click=${this._cancel}>${t.cancel}</button>
+              <button class="btn primary" ?disabled=${this._busy} @click=${this._save}>
+                ${this._busy ? t.saving : t.save}
+              </button>
+            </div>`
+          : nothing}
+      </ha-card>
+    `;
+  }
 
+  private _renderBar(
+    plan: Segment[],
+    selected: number | null,
+    active: number | null,
+    hasSoc: boolean,
+    soc: number,
+  ): TemplateResult {
+    const t = this._t;
+    const rows = thumbRows(plan, THUMB_CLEARANCE);
+    const narrowRows = thumbRows(plan, THUMB_CLEARANCE_NARROW);
+    return html`
         <div class="bar-wrap">
           ${hasSoc
             ? html`<div class="soc" style="left:${Math.min(100, Math.max(0, soc))}%">
@@ -413,10 +463,13 @@ class EvChargingPlanCard extends LitElement {
                   : ''}"
                 data-mode=${segment.mode}
                 style="left:${from}%;width:${width}%"
-                title="${from}% – ${segment.to}% · ${t.mode[segment.mode]}"
+                title="${from}% – ${segment.to}% · ${t.mode[segment.mode]}${segment.start && segment.end
+                  ? ` · ${this._hoursLabel(segment)}`
+                  : ''}"
                 aria-pressed=${selected === index}
                 @click=${() => this._select(index)}
               >
+                ${segment.start && segment.end ? html`<span class="clock" aria-hidden="true"></span>` : nothing}
                 <ha-icon .icon=${ICONS[segment.mode]}></ha-icon>
                 ${(['wide', 'compact', 'tiny'] as const).map(
                   (size) => html`<span class="seg-label ${size}">
@@ -462,37 +515,28 @@ class EvChargingPlanCard extends LitElement {
         </div>
 
         ${selected !== null ? this._renderPanel(plan, selected) : nothing}
-        ${this._error ? html`<div class="error" role="alert">${this._error}</div>` : nothing}
-        ${this._dirty
-          ? html`<div class="footer">
-              <span class="unsaved">${t.unsaved}</span>
-              <button class="btn" ?disabled=${this._busy} @click=${this._cancel}>${t.cancel}</button>
-              <button class="btn primary" ?disabled=${this._busy} @click=${this._save}>
-                ${this._busy ? t.saving : t.save}
-              </button>
-            </div>`
-          : nothing}
-      </ha-card>
     `;
   }
 
   private _renderProfiles(): TemplateResult | typeof nothing {
     const t = this._t;
     const profiles = this._profiles;
+    const tabs = this._tabs;
     const viewed = this._viewed;
     // An integration version without profiles reports a single unnamed plan.
     if (!viewed || (profiles.length === 1 && !profiles[0].id)) return nothing;
     const attrs = this._entity!.attributes;
     const dirty = this._dirty;
-    const revertTo = profiles.find((p) => p.id === attrs.revert_to);
+    const revertTo = tabs.find((p) => p.id === attrs.revert_to);
+    const onDisabled = viewed.id === DISABLED;
 
     return html`
       <div class="profiles">
         <div class="tabs" role="tablist" aria-label=${t.profiles}>
-          ${profiles.map((profile) => {
+          ${tabs.map((profile) => {
             const isActive = profile.id === this._activeId;
             return html`<button
-              class="tab ${profile.id === viewed.id ? 'viewed' : ''}"
+              class="tab ${profile.id === viewed.id ? 'viewed' : ''} ${profile.id === DISABLED ? 'off' : ''}"
               role="tab"
               aria-selected=${profile.id === viewed.id}
               ?disabled=${dirty && profile.id !== viewed.id}
@@ -509,6 +553,7 @@ class EvChargingPlanCard extends LitElement {
               class="icon-btn small"
               aria-label=${t.rename_profile}
               title=${t.rename_profile}
+              ?disabled=${onDisabled}
               @click=${() => this._open('rename')}
             >
               <ha-icon icon="mdi:pencil-outline"></ha-icon>
@@ -517,7 +562,7 @@ class EvChargingPlanCard extends LitElement {
               class="icon-btn small"
               aria-label=${t.delete_profile}
               title=${t.delete_profile}
-              ?disabled=${profiles.length <= 1}
+              ?disabled=${onDisabled || profiles.length <= 1}
               @click=${() => this._open('delete')}
             >
               <ha-icon icon="mdi:trash-can-outline"></ha-icon>
@@ -545,14 +590,14 @@ class EvChargingPlanCard extends LitElement {
           : nothing}
         ${!this._viewingActive && this._ask !== 'duration'
           ? html`<div class="notice">
-              <span>${fill(t.editing_inactive, { name: viewed.name })}</span>
+              <span>${onDisabled ? '' : fill(t.editing_inactive, { name: viewed.name })}</span>
               <button
                 class="btn slim primary"
                 ?disabled=${dirty}
                 title=${dirty ? t.save_first : ''}
                 @click=${() => this._open('duration')}
               >
-                ${t.activate}
+                ${onDisabled ? t.disable : t.activate}
               </button>
             </div>`
           : nothing}
@@ -566,7 +611,9 @@ class EvChargingPlanCard extends LitElement {
     const close = html`<button class="btn slim" @click=${() => (this._ask = null)}>${t.cancel}</button>`;
     if (this._ask === 'duration') {
       return html`<div class="ask">
-        <div class="ask-text">${fill(t.activate_for, { name: viewed.name })}</div>
+        <div class="ask-text">
+          ${viewed.id === DISABLED ? t.disable_for : fill(t.activate_for, { name: viewed.name })}
+        </div>
         <div class="chips">
           ${DURATIONS.map(
             (hours) => html`<button
@@ -574,7 +621,7 @@ class EvChargingPlanCard extends LitElement {
               ?disabled=${this._busy}
               @click=${() => this._activate(hours)}
             >
-              ${hours ? fill(t.hours, { n: hours }) : t.forever}
+              ${hours ? fill(t.n_hours, { n: hours }) : t.forever}
             </button>`,
           )}
           ${close}
@@ -683,7 +730,9 @@ class EvChargingPlanCard extends LitElement {
           </div>
           <div class="panel-title">
             <div class="range">${from}% – ${segment.to}%</div>
-            <div class="sub">${t.mode[segment.mode]}</div>
+            <div class="sub">
+              ${t.mode[segment.mode]}${segment.start && segment.end ? ` · ${this._hoursLabel(segment)}` : ''}
+            </div>
           </div>
           <button class="icon-btn" aria-label=${t.close} title=${t.close} @click=${() => (this._selected = null)}>
             <ha-icon icon="mdi:close"></ha-icon>
@@ -692,7 +741,7 @@ class EvChargingPlanCard extends LitElement {
 
         <div class="label">${t.mode_label}</div>
         <div class="chips" role="radiogroup" aria-label=${t.mode_label}>
-          ${MODES.map(
+          ${this._offeredModes(segment.mode).map(
             (mode) => html`<button
               class="chip ${segment.mode === mode ? 'on' : ''}"
               data-mode=${mode}
@@ -746,6 +795,8 @@ class EvChargingPlanCard extends LitElement {
           ? html`<span class="help">${fill(t.current_hint, { min: MIN_CURRENT, max: MAX_CURRENT })}</span>`
           : nothing}
 
+        ${hasHours(segment.mode) ? this._renderHours(plan, index) : nothing}
+
         <div class="actions">
           <button class="btn" ?disabled=${!canSplit(plan, index)} @click=${this._split}>
             <ha-icon icon="mdi:arrow-split-vertical"></ha-icon>${t.split}
@@ -755,6 +806,82 @@ class EvChargingPlanCard extends LitElement {
           </button>
         </div>
       </div>
+    `;
+  }
+
+  /** Modes to offer: the charger's own schedule only where the charger has one. */
+  private _offeredModes(current: Mode): Mode[] {
+    const supported = this._entity?.attributes?.supports_schedule === true;
+    return MODES.filter((mode) => mode !== 'schedule' || supported || current === 'schedule');
+  }
+
+  /** "07:00 – sunset", in words the user reads. */
+  private _hoursLabel(segment: Segment): string {
+    const t = this._t;
+    const word = (value?: string) => (value === 'sunrise' ? t.sunrise : value === 'sunset' ? t.sunset : value);
+    return `${word(segment.start)} – ${word(segment.end)}`;
+  }
+
+  private _renderHours(plan: Segment[], index: number): TemplateResult {
+    const t = this._t;
+    const segment = plan[index];
+    const custom = Boolean(segment.start && segment.end);
+    const hours = { start: segment.start ?? DEFAULT_HOURS.start, end: segment.end ?? DEFAULT_HOURS.end };
+    const change = (patch: Partial<typeof hours>) => {
+      const next = setHours(plan, index, { ...hours, ...patch });
+      // An unusable choice (start equal to stop) is not applied; re-render so
+      // the control goes back to showing what is actually set.
+      if (next === plan) this.requestUpdate();
+      else this._edit(next);
+    };
+    const moment = (which: 'start' | 'end', label: string) => {
+      const value = hours[which];
+      const kind = value === 'sunrise' || value === 'sunset' ? value : 'time';
+      return html`<label class="field">
+        <span class="label">${label}</span>
+        <span class="moment">
+          <select
+            aria-label=${label}
+            @change=${(e: Event) => {
+              const picked = (e.target as HTMLSelectElement).value;
+              change({ [which]: picked === 'time' ? DEFAULT_HOURS[which] : picked });
+            }}
+          >
+            <option value="time" ?selected=${kind === 'time'}>${t.at_time}</option>
+            <option value="sunrise" ?selected=${kind === 'sunrise'}>${t.sunrise}</option>
+            <option value="sunset" ?selected=${kind === 'sunset'}>${t.sunset}</option>
+          </select>
+          ${kind === 'time'
+            ? html`<input
+                type="time"
+                aria-label=${label}
+                .value=${value}
+                @change=${(e: Event) => {
+                  const picked = (e.target as HTMLInputElement).value.slice(0, 5);
+                  if (picked) change({ [which]: picked });
+                }}
+              />`
+            : nothing}
+        </span>
+      </label>`;
+    };
+    return html`
+      <div class="fields">
+        <label class="field">
+          <span class="label">${t.hours}</span>
+          <select
+            @change=${(e: Event) =>
+              this._edit(
+                setHours(plan, index, (e.target as HTMLSelectElement).value === 'custom' ? hours : null),
+              )}
+          >
+            <option value="all" ?selected=${!custom}>${t.hours_all}</option>
+            <option value="custom" ?selected=${custom}>${t.hours_custom}</option>
+          </select>
+        </label>
+        ${custom ? html`${moment('start', t.hours_from)}${moment('end', t.hours_to)}` : nothing}
+      </div>
+      ${custom ? html`<span class="help">${t.hours_help}</span>` : nothing}
     `;
   }
 
@@ -768,6 +895,7 @@ class EvChargingPlanCard extends LitElement {
       --ev-grid-pv: #3b82f6;
       --ev-pv-min: #43a047;
       --ev-pv-only: #f5b83d;
+      --ev-schedule: #0d9488;
       --ev-off: #8b93a1;
       display: block;
     }
@@ -779,6 +907,7 @@ class EvChargingPlanCard extends LitElement {
     [data-mode='grid_pv'] { --mode: var(--ev-grid-pv); --on-mode: #fff; }
     [data-mode='pv_min'] { --mode: var(--ev-pv-min); --on-mode: #fff; }
     [data-mode='pv_only'] { --mode: var(--ev-pv-only); --on-mode: #2b2100; }
+    [data-mode='schedule'] { --mode: var(--ev-schedule); --on-mode: #fff; }
     [data-mode='off'] { --mode: var(--ev-off); --on-mode: #fff; }
 
     .header {
@@ -1152,6 +1281,46 @@ class EvChargingPlanCard extends LitElement {
       border: 1px solid var(--divider-color, #444);
     }
     .power ha-icon { --mdc-icon-size: 16px; }
+
+    /* A range limited to hours of the day carries a small clock mark. */
+    .clock {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 9px;
+      height: 9px;
+      box-sizing: border-box;
+      border: 1.5px solid var(--on-mode);
+      border-radius: 50%;
+      opacity: 0.9;
+    }
+    .clock::after {
+      content: '';
+      position: absolute;
+      left: 2.5px;
+      top: 0.5px;
+      width: 2px;
+      height: 3px;
+      border-left: 1.5px solid var(--on-mode);
+      border-bottom: 1.5px solid var(--on-mode);
+      box-sizing: border-box;
+    }
+    .moment { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .moment select { min-width: 0; }
+    input[type='time'] { width: auto; font-size: 1em; font-weight: 500; }
+    .disabled-note {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px dashed var(--divider-color, #444);
+      border-radius: 12px;
+      font-size: 0.92em;
+      color: var(--secondary-text-color);
+    }
+    .disabled-note ha-icon { flex: none; --mdc-icon-size: 22px; }
+    .tab.off .live { background: var(--ev-off); }
 
     /* Profiles */
     .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

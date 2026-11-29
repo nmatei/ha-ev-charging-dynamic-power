@@ -54,6 +54,9 @@ class ChargerAdapter(ABC):
     something actually has to change.
     """
 
+    # Whether the charger has a schedule of its own to hand control back to.
+    supports_schedule = False
+
     def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
         self.hass = hass
         self.config = config
@@ -70,6 +73,63 @@ class ChargerAdapter(ABC):
     async def async_apply(self, segment: Segment) -> None:
         """Make the charger behave as the segment asks."""
 
+    @property
+    def _owned_entities(self) -> list[str]:
+        """Charger entities this adapter writes: what a snapshot records."""
+        entity_id = self.config.get(CONF_CHARGE_MODE_SELECT)
+        return [entity_id] if entity_id else []
+
+    async def async_snapshot(self) -> dict[str, Any]:
+        """Record the charger's settings before we start changing them."""
+        states: dict[str, str] = {}
+        for entity_id in self._owned_entities:
+            state = self.hass.states.get(entity_id)
+            if state is not None and state.state not in (
+                STATE_UNAVAILABLE,
+                STATE_UNKNOWN,
+            ):
+                states[entity_id] = state.state
+        return {"states": states}
+
+    async def async_restore(self, snapshot: dict[str, Any] | None) -> None:
+        """Put the charger back the way ``async_snapshot`` found it."""
+        states = (snapshot or {}).get("states") or {}
+        # Values first, on/off last: turning something back on should find
+        # its settings already in place.
+        for entity_id, value in sorted(
+            states.items(), key=lambda item: item[0].startswith("switch.")
+        ):
+            domain = entity_id.split(".", 1)[0]
+            if domain == "switch":
+                await self._set_switch(entity_id, value == STATE_ON)
+            elif domain == "number":
+                low, high = self._number_limits(entity_id, float("-inf"), float("inf"))
+                try:
+                    number = float(value)
+                except ValueError:
+                    continue
+                # A charger reports 0 A while idle, which it will not accept back.
+                if low <= number <= high:
+                    await self._set_number(entity_id, number)
+            elif domain == "select":
+                await self._select_option(entity_id, value)
+
+    async def _select_option(self, entity_id: str, option: str) -> str | None:
+        """Choose ``option`` on a select. Returns a message if it has no such option."""
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, option):
+            return None
+        if option not in (state.attributes.get("options") or []):
+            return f"{option!r} is not offered by {entity_id}"
+        _LOGGER.debug("%s -> %s", entity_id, option)
+        await self.hass.services.async_call(
+            "select",
+            "select_option",
+            {ATTR_ENTITY_ID: entity_id, "option": option},
+            blocking=True,
+        )
+        return None
+
     def reset(self) -> None:
         """Forget regulation state (car unplugged or instance disabled)."""
         self.target_current = None
@@ -81,22 +141,10 @@ class ChargerAdapter(ABC):
         Returns a message when the segment asks for something impossible.
         """
         entity_id = self.config.get(CONF_CHARGE_MODE_SELECT)
-        wanted = segment.charge_mode
-        if not entity_id or not wanted or segment.mode == MODE_OFF:
+        if not entity_id or not segment.charge_mode or segment.mode == MODE_OFF:
             return None
-        state = self.hass.states.get(entity_id)
-        if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, wanted):
-            return None
-        if wanted not in (state.attributes.get("options") or []):
-            return f"Charge mode {wanted!r} is not offered by {entity_id}"
-        _LOGGER.debug("%s -> %s", entity_id, wanted)
-        await self.hass.services.async_call(
-            "select",
-            "select_option",
-            {ATTR_ENTITY_ID: entity_id, "option": wanted},
-            blocking=True,
-        )
-        return None
+        error = await self._select_option(entity_id, segment.charge_mode)
+        return f"Charge mode {error}" if error else None
 
     # --- helpers -------------------------------------------------------------
 

@@ -25,3 +25,37 @@ exemple
 - pentru V2C in cazul real folosesc si switch.evse_dynamic_intensity_modulation
 - verifica docs/yamls pentru exemple de configurari si automations existente
 
+
+# cerințe adăugate pe parcurs
+
+Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
+
+## instalare și documentație
+- instalarea se face din Marketplace-ul din Home Assistant; README-ul descrie doar această variantă (fără HACS și fără versiuni vechi de Home Assistant)
+- proiectul este personal și repo-ul este public: instrucțiunile pentru asistenți (AGENTS.md, plus trimiteri pentru Claude și Copilot) nu conțin nimic legat de RWS și nimic specific calculatorului meu
+- nu se face niciun commit fără acordul meu; vreau să fiu întrebat înainte de fiecare commit
+- la fiecare funcționalitate nouă pe care o cer, la final se rezumă în acest fișier ce am cerut, ca cerințe, în română
+
+## stația V2C
+- pe fiecare interval pot alege și modul de încărcare al stației (select.outside_v2c_trydan_charger_charge_mode: monofazat / trifazat / mixt); selectorul stă în stânga curentului minim
+- adresa IP a stației nu se cere de la utilizator: se ia automat (de exemplu din sensor.v2c_trydan_charger_ip_address), ideal identificată la configurare
+
+## card
+- un interval nu poate fi mai mic de 5%; un interval de 5% trebuie să poată fi selectat cu click, nu doar cu tab, iar punctul de care trag o limită trebuie să fie suficient de mare
+- puterea curentă a stației se afișează în timp real ca badge (de exemplu „1.2 kW”), generic pentru orice stație; badge-ul stă sus, între numele mașinii și badge-ul modului activ
+- textul din intervale este pe două rânduri: „PV +” și dedesubt „min 6A” (fără spațiu între număr și A); pe un interval îngust se afișează scurt „PV” și „6A”, astfel încât textul să fie vizibil din prima
+- eticheta „PV + minimum power” se scurtează la „PV + min power”
+
+## profile
+- pot avea mai multe profile de încărcare și pot comuta între ele (de exemplu un profil „Safe & Eco” și unul pentru încărcare rapidă până la 100%), fără să rescriu intervalele profilului anterior
+- la schimbarea profilului sunt întrebat pe ce perioadă să fie activ: permanent, 1h, 2h, 4h, 8h, 12h sau 24h; dacă aleg un număr de ore, după acel timp se revine la profilul anterior
+- ora de revenire se salvează în siguranță, astfel încât să reziste la un restart de Home Assistant
+
+## programul stației și ore
+- pe fiecare interval pot alege ca stația să își urmeze propriul program (cel din aplicația V2C, sau al stației care are așa ceva), ca înainte, când programul din V2C încărca „FV + minim” doar până la ora 21
+- sau pot alege eu, pe fiecare interval, între ce ore este activ: o oră de start și o oră de stop, fiecare putând fi o oră fixă, răsăritul sau apusul soarelui
+
+## dezactivare rapidă
+- vreau un mod rapid de a opri folosirea profilelor, pentru când las stația să fie configurată manual
+- la dezactivare, stația revine la setările pe care le avea înainte (ce avea utilizatorul la origine)
+- „Dezactivat” apare în lista de profile, ca un profil, și pot comuta pe el la fel ca pe celelalte; folosește același mecanism ca întrerupătorul „follow charging plan”

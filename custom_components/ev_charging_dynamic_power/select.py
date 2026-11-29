@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import DISABLED_PROFILE_NAME, DOMAIN
 from .controller import ChargingController
 from .entity import ControllerEntity
 
@@ -27,10 +27,12 @@ class ProfileSelect(ControllerEntity, SelectEntity):
 
     @property
     def options(self) -> list[str]:
-        return [profile.name for profile in self.controller.profiles]
+        return self.controller.selectable
 
     @property
     def current_option(self) -> str:
+        if not self.controller.enabled:
+            return DISABLED_PROFILE_NAME
         return self.controller.active_profile.name
 
     async def async_select_option(self, option: str) -> None:

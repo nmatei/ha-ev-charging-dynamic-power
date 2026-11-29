@@ -212,7 +212,11 @@ async def test_rename_and_remove(hass: HomeAssistant, calls: Calls, aioclient_mo
     await call(hass, "add_profile", name="Fast", plan=FAST)
     await call(hass, "rename_profile", profile="Fast", name="Road trip")
     assert names(hass) == ["Default", "Road trip"]
-    assert hass.states.get(SELECT).attributes["options"] == ["Default", "Road trip"]
+    assert hass.states.get(SELECT).attributes["options"] == [
+        "Default",
+        "Road trip",
+        "Disabled",
+    ]
 
     # Removing the active timed profile falls back to where it would return.
     await call(hass, "select_profile", profile="Road trip", hours=1)
@@ -229,6 +233,10 @@ async def test_rename_and_remove(hass: HomeAssistant, calls: Calls, aioclient_mo
         ("add_profile", {"name": "default"}),  # duplicate, case-insensitive
         ("add_profile", {"name": "   "}),
         ("add_profile", {"name": "x" * 41}),
+        ("add_profile", {"name": "disabled"}),  # reserved
+        ("rename_profile", {"profile": "Default", "name": "Disabled"}),
+        ("set_plan", {"profile": "Disabled", "plan": FAST}),
+        ("remove_profile", {"profile": "Disabled"}),
         ("add_profile", {"name": "Bad", "plan": [{"to": 50, "mode": "fast"}]}),
         ("rename_profile", {"profile": "Nope", "name": "X"}),
         ("select_profile", {"profile": "Nope"}),

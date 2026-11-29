@@ -11,6 +11,8 @@ segment that starts there, and 100 % belongs to the last segment.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import time
+import re
 from typing import Any
 
 from .const import (
@@ -20,9 +22,14 @@ from .const import (
     MODE_OFF,
     MODE_PV_MIN,
     MODE_PV_ONLY,
+    MODE_SCHEDULE,
     MODES,
     SOC_HYSTERESIS,
+    SUNRISE,
+    SUNSET,
 )
+
+_CLOCK_RE = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
 MAX_SEGMENTS = 10
 
@@ -40,6 +47,10 @@ class Segment:
     current: int | None = None  # fixed / maximum current (fast, grid_pv)
     min_current: int | None = None  # guaranteed current (pv_min)
     charge_mode: str | None = None  # option of the charger's charge-mode select
+    # Hours of the day the mode applies in; outside them the car does not
+    # charge. Both set or both None (all day). "HH:MM", "sunrise" or "sunset".
+    start: str | None = None
+    end: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"to": self.to, "mode": self.mode}
@@ -49,6 +60,9 @@ class Segment:
             data["min_current"] = self.min_current
         if self.charge_mode is not None:
             data["charge_mode"] = self.charge_mode
+        if self.start is not None and self.end is not None:
+            data["start"] = self.start
+            data["end"] = self.end
         return data
 
 
@@ -95,6 +109,57 @@ def _charge_mode(raw: dict[str, Any], index: int) -> str | None:
     return value
 
 
+def _moment(value: Any, what: str) -> str:
+    if value in (SUNRISE, SUNSET):
+        return value
+    if isinstance(value, str) and _CLOCK_RE.fullmatch(value):
+        return value
+    raise PlanError(f'{what} must be a time like "07:30", "sunrise" or "sunset"')
+
+
+def _hours(raw: dict[str, Any], mode: str, index: int) -> dict[str, str | None]:
+    start, end = raw.get("start") or None, raw.get("end") or None
+    # "No charging" and the charger's own schedule have no hours of ours.
+    if mode in (MODE_OFF, MODE_SCHEDULE) or (start is None and end is None):
+        return {"start": None, "end": None}
+    if start is None or end is None:
+        raise PlanError(f"Segment {index + 1}: set both start and end, or neither")
+    start = _moment(start, f"Segment {index + 1}: start")
+    end = _moment(end, f"Segment {index + 1}: end")
+    if start == end:
+        raise PlanError(f"Segment {index + 1}: start and end must differ")
+    return {"start": start, "end": end}
+
+
+def within_hours(
+    segment: Segment, now: time, sunrise: time | None, sunset: time | None
+) -> bool:
+    """Whether ``now`` is inside the segment's hours (always, if it has none).
+
+    A window whose end is earlier than its start runs past midnight. When the
+    sun does not rise or set today (``None``), a window that needs it counts
+    as open: charging is the safer side to err on than a car left empty.
+    """
+    if segment.start is None or segment.end is None:
+        return True
+    moments: list[time] = []
+    for value in (segment.start, segment.end):
+        if value == SUNRISE:
+            resolved = sunrise
+        elif value == SUNSET:
+            resolved = sunset
+        else:
+            hour, minute = value.split(":")
+            resolved = time(int(hour), int(minute))
+        if resolved is None:
+            return True
+        moments.append(resolved)
+    start, end = moments
+    if start <= end:
+        return start <= now < end
+    return now >= start or now < end
+
+
 def validate_plan(raw: Any) -> list[Segment]:
     """Turn user input into a list of segments, or raise PlanError."""
     if not isinstance(raw, list) or not raw:
@@ -124,6 +189,7 @@ def validate_plan(raw: Any) -> list[Segment]:
                 current=_current(item, "current", index),
                 min_current=_current(item, "min_current", index),
                 charge_mode=_charge_mode(item, index),
+                **_hours(item, mode, index),
             )
         )
         previous_to = to
@@ -178,4 +244,5 @@ __all__ = [
     "segment_index_for_soc",
     "segment_start",
     "validate_plan",
+    "within_hours",
 ]

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import datetime, time as dt_time, timedelta
 import logging
 import time
 from typing import Any
@@ -27,6 +27,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import dt as dt_util
 
 from .chargers import ChargerAdapter, create_adapter
@@ -36,6 +37,8 @@ from .const import (
     CONF_PLUG_ENTITY,
     CONF_SOC_ENTITY,
     DEFAULT_PROFILE_NAME,
+    DISABLED_PROFILE_ID,
+    DISABLED_PROFILE_NAME,
     DOMAIN,
     MAX_PROFILES,
     MODE_OFF,
@@ -51,6 +54,7 @@ from .plan import (
     plan_as_dicts,
     segment_index_for_soc,
     validate_plan,
+    within_hours,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,6 +89,13 @@ class Profile:
         return {"id": self.id, "name": self.name, "plan": plan_as_dicts(self.plan)}
 
 
+def _is_disabled_ref(ref: Any) -> bool:
+    return str(ref or "").casefold() in (
+        DISABLED_PROFILE_ID,
+        DISABLED_PROFILE_NAME.casefold(),
+    )
+
+
 class ChargingController:
     """One car + charger pair following the plan of its active profile."""
 
@@ -105,6 +116,11 @@ class ChargingController:
         self.revert_at: datetime | None = None
         self._revert_unsub: CALLBACK_TYPE | None = None
         self.enabled = True
+        # The charger's settings as they were before we took control of it,
+        # put back when the instance is disabled.
+        self.snapshot: dict[str, Any] | None = None
+        # True while the active segment is outside its hours of the day.
+        self.outside_hours = False
         self.active_index: int | None = None
         self.status: str = STATUS_WAITING
         self.soc: float | None = None
@@ -122,6 +138,7 @@ class ChargingController:
         stored = await self._store.async_load()
         if stored:
             self.enabled = bool(stored.get("enabled", True))
+            self.snapshot = stored.get("snapshot") or None
             self._load_profiles(stored)
 
         if self.enabled and self._charger_in_use():
@@ -181,7 +198,7 @@ class ChargingController:
 
         revert = stored.get("revert") or {}
         at = dt_util.parse_datetime(revert.get("at") or "")
-        if revert.get("to") in ids and at is not None:
+        if (revert.get("to") in ids | {DISABLED_PROFILE_ID}) and at is not None:
             self.revert_to = revert["to"]
             self.revert_at = dt_util.as_utc(at)
 
@@ -223,6 +240,7 @@ class ChargingController:
                 "profiles": [profile.as_dict() for profile in self.profiles],
                 "active": self.active_id,
                 "revert": revert,
+                "snapshot": self.snapshot,
             }
         )
 
@@ -238,9 +256,16 @@ class ChargingController:
         return self.active_profile.plan
 
     @property
+    def current_id(self) -> str:
+        """What is selected: a profile, or "disabled"."""
+        return self.active_id if self.enabled else DISABLED_PROFILE_ID
+
+    @property
     def state(self) -> str:
-        """Active charging mode, or why no mode is being applied."""
+        """Charging mode in effect, or why no mode is being applied."""
         if self.active_index is not None:
+            if self.outside_hours:
+                return MODE_OFF
             return self.plan[self.active_index].mode
         return self.status
 
@@ -272,6 +297,8 @@ class ChargingController:
             raise HomeAssistantError(
                 f"The profile name can have at most {MAX_NAME_LENGTH} characters"
             )
+        if _is_disabled_ref(cleaned):
+            raise HomeAssistantError(f"{cleaned!r} is reserved")
         for profile in self.profiles:
             if profile is not ignore and profile.name.casefold() == cleaned.casefold():
                 raise HomeAssistantError(f"A profile named {cleaned!r} already exists")
@@ -333,19 +360,55 @@ class ChargingController:
     async def async_select_profile(
         self, profile: str, hours: float | None = None
     ) -> None:
-        """Activate a profile, for good or for ``hours`` and then go back."""
-        target = self._profile(profile)
-        # While a timed profile is running, "back" stays the profile it will
+        """Activate a profile, for good or for ``hours`` and then go back.
+
+        "Disabled" can be selected like a profile: the integration then lets
+        go of the charger, optionally only for a while.
+        """
+        target = (
+            DISABLED_PROFILE_ID
+            if _is_disabled_ref(profile)
+            else self._profile(profile).id
+        )
+        # While a timed selection is running, "back" stays what it will
         # return to, however many timed switches are stacked on top.
-        base = self.revert_to or self.active_id
+        base = self.revert_to or self.current_id
         self._clear_revert()
-        if hours and base != target.id:
+        if hours and base != target:
             self.revert_to = base
             self.revert_at = dt_util.utcnow() + timedelta(hours=float(hours))
-        changed = target.id != self.active_id
-        self.active_id = target.id
+        changed = await self._activate(target)
         await self._arm_revert()
         await self._changed(plan_changed=changed)
+
+    async def _activate(self, target: str) -> bool:
+        """Make ``target`` (a profile id or "disabled") current. True if it changed."""
+        if target == DISABLED_PROFILE_ID:
+            if not self.enabled:
+                return False
+            self.enabled = False
+            # Under the lock, so an evaluation already running cannot write
+            # to the charger after its settings were put back.
+            async with self._lock:
+                try:
+                    await self.adapter.async_restore(self.snapshot)
+                except HomeAssistantError as err:
+                    self.adapter.last_error = f"Charger settings not restored: {err}"
+                    _LOGGER.warning("%s: %s", self.entry.title, err)
+                self.snapshot = None
+            return True
+
+        changed = target != self.active_id or not self.enabled
+        if not self.enabled:
+            # One charger can only follow one plan at a time. The others let
+            # go first, so the snapshot below sees the charger's own settings.
+            for other in self._charger_in_use():
+                await other.async_set_enabled(False)
+            async with self._lock:
+                self.snapshot = await self.adapter.async_snapshot()
+            self.enabled = True
+        self.active_id = target
+        return changed
 
     def _clear_revert(self) -> None:
         self.revert_to = None
@@ -376,11 +439,11 @@ class ChargingController:
     async def _revert(self) -> None:
         target = self.revert_to
         self._clear_revert()
-        if target not in {p.id for p in self.profiles}:
+        if target not in {p.id for p in self.profiles} | {DISABLED_PROFILE_ID}:
             await self._save()
             return
         _LOGGER.info("%s: timed profile ended", self.entry.title)
-        self.active_id = target
+        await self._activate(target)
         await self._changed(plan_changed=True)
 
     def _charger_in_use(self) -> list[ChargingController]:
@@ -394,13 +457,15 @@ class ChargingController:
         ]
 
     async def async_set_enabled(self, enabled: bool) -> None:
-        if enabled:
-            # One charger can only follow one plan at a time.
-            for other in self._charger_in_use():
-                await other.async_set_enabled(False)
-        self.enabled = enabled
-        await self._save()
-        await self.async_evaluate()
+        """The on/off switch: the same as selecting "Disabled" or leaving it."""
+        await self.async_select_profile(
+            self.active_id if enabled else DISABLED_PROFILE_ID
+        )
+
+    @property
+    def selectable(self) -> list[str]:
+        """Names that can be selected: every profile, then "Disabled"."""
+        return [*(p.name for p in self.profiles), DISABLED_PROFILE_NAME]
 
     # --- evaluation ----------------------------------------------------------
 
@@ -462,11 +527,32 @@ class ChargingController:
             )
         self.active_index = index
         segment = self.plan[index]
+        self.outside_hours = not self._within_hours(segment)
+        if self.outside_hours:
+            # Outside its hours a segment means "do not charge".
+            segment = replace(segment, mode=MODE_OFF)
         await self.adapter.async_apply(segment)
         await self._start_car_if_needed(segment)
 
+    def _within_hours(self, segment: Segment) -> bool:
+        if segment.start is None:
+            return True
+        now = dt_util.now()
+        return within_hours(
+            segment,
+            now.time(),
+            self._sun_time("sunrise", now),
+            self._sun_time("sunset", now),
+        )
+
+    def _sun_time(self, event: str, now: datetime) -> dt_time | None:
+        """Local clock time of today's sunrise or sunset, if there is one."""
+        moment = get_astral_event_date(self.hass, event, now.date())
+        return dt_util.as_local(moment).time() if moment else None
+
     def _idle(self, status: str) -> None:
         self.active_index = None
+        self.outside_hours = False
         self.status = status
         self.adapter.reset()
 

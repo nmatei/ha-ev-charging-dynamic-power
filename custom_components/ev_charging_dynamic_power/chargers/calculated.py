@@ -30,6 +30,7 @@ from ..const import (
     MODE_GRID_PV,
     MODE_OFF,
     MODE_PV_MIN,
+    MODE_SCHEDULE,
 )
 from ..plan import Segment
 from .base import ChargerAdapter, float_state, power_watts
@@ -68,6 +69,11 @@ class CalculatedAdapter(ChargerAdapter):
     @property
     def charger_key(self) -> str:
         return f"number:{self._number}"
+
+    @property
+    def _owned_entities(self) -> list[str]:
+        own = [self._number, self._switch]
+        return [*super()._owned_entities, *(e for e in own if e)]
 
     def reset(self) -> None:
         super().reset()
@@ -150,6 +156,15 @@ class CalculatedAdapter(ChargerAdapter):
             return
 
         self.last_error = await self._apply_charge_mode(segment)
+
+        if mode == MODE_SCHEDULE:
+            # This kind of charger has no schedule of its own; the card does
+            # not offer the mode for it. If a plan carries it anyway, the
+            # closest meaning is to leave the charger to itself.
+            self._pv_running = False
+            self.target_current = None
+            self.wants_charging = False
+            return
 
         if mode in (MODE_FAST, MODE_GRID_PV):
             self._pv_running = False

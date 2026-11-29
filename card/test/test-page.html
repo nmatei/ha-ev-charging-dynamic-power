@@ -72,6 +72,9 @@
         'mdi:plus': '+',
         'mdi:timer-outline': '⏱',
         'mdi:ev-station': '⛽',
+        'mdi:calendar-clock': '📅',
+        'mdi:clock-outline': '🕒',
+        'mdi:hand-back-right-off-outline': '✋',
       };
       customElements.define(
         'ha-icon',
@@ -108,11 +111,23 @@
         { id: 'fast100', name: 'Fast to 100', plan: [{ to: 100, mode: 'fast' }] },
       ];
       let activeId = 'default';
+      let lastId = 'default'; // the profile "disabled" resumes with
       let revert = null; // { to, at }
       if (params.has('timed')) {
         activeId = 'fast100';
         revert = { to: 'default', at: new Date(Date.now() + 4 * 3600e3).toISOString() };
       }
+      if (params.has('hours')) {
+        // One range limited to clock hours, one to the sun, one on the charger's schedule.
+        profiles[0].plan = [
+          { to: 30, mode: 'fast' },
+          { to: 60, mode: 'pv_min', min_current: 8, start: '07:00', end: '21:00' },
+          { to: 80, mode: 'pv_only', start: 'sunrise', end: 'sunset' },
+          { to: 90, mode: 'schedule' },
+          { to: 100, mode: 'off' },
+        ];
+      }
+      if (params.has('disabled')) activeId = 'disabled';
       if (params.has('labels')) {
         // Ranges of 20, 10 and 5 %, to check what text each one shows.
         profiles[0].plan = [
@@ -166,33 +181,39 @@
           revert = null;
         },
         select_profile: (d) => {
-          const target = find(d.profile);
+          const target = d.profile === 'disabled' ? { id: 'disabled' } : find(d.profile);
           const base = revert?.to ?? activeId;
           revert = d.hours && base !== target.id
             ? { to: base, at: new Date(Date.now() + d.hours * 3600e3).toISOString() }
             : null;
           activeId = target.id;
+          if (activeId !== 'disabled') lastId = activeId;
         },
       };
 
       function push() {
-        const plan = find(activeId).plan;
+        const disabled = activeId === 'disabled';
+        const plan = find(disabled ? lastId : activeId).plan;
         const index = plan.findIndex((s) => soc < s.to);
         const active = index === -1 ? plan.length - 1 : index;
+        const outside = params.has('outside') && Boolean(plan[active].start);
         card.hass = {
           language,
           states: {
             [POWER]: { state: params.get('power') ?? '1.24', attributes: { unit_of_measurement: 'kW' } },
             [ENTITY]: {
-              state: plan[active].mode,
+              state: disabled ? 'disabled' : outside ? 'off' : plan[active].mode,
               attributes: {
                 friendly_name: 'Volvo on V2C Charging mode',
                 plan,
                 profiles,
                 active_profile: activeId,
+                last_profile: lastId,
+                outside_hours: outside,
+                supports_schedule: !params.has('noschedule'),
                 revert_to: revert?.to ?? null,
                 revert_at: revert?.at ?? null,
-                active_segment: active,
+                active_segment: disabled ? null : active,
                 battery_level: soc,
                 charger_power_entity: POWER,
                 charge_mode_options: params.has('nomodes') ? [] : ['mixed', 'monophasic', 'threephasic'],
