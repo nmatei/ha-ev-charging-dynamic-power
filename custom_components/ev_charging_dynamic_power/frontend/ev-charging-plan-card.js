@@ -2,13 +2,13 @@ const e=globalThis,t=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow
       <ha-card>
         <div class="header">
           <div class="title">${n||e.card_name}</div>
+          ${d?j`<div class="power" title=${e.charger_power} aria-label="${e.charger_power}: ${d}">
+                <ha-icon icon="mdi:ev-station"></ha-icon>${d}
+              </div>`:B}
           <div class="status" data-mode=${a}>
             ${he.includes(a)?j`<ha-icon .icon=${xe[a]}></ha-icon>`:B}
             <span>${l}</span>
           </div>
-          ${d?j`<div class="power" title=${e.charger_power} aria-label="${e.charger_power}: ${d}">
-                <ha-icon icon="mdi:ev-station"></ha-icon>${d}
-              </div>`:B}
         </div>
 
         ${this._renderProfiles()}
@@ -265,7 +265,7 @@ const e=globalThis,t=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow
       margin-bottom: 12px;
     }
     .title {
-      flex: 1 1 8em;
+      flex: 1 1 3em;
       min-width: 0;
       font-size: 1.15em;
       font-weight: 500;

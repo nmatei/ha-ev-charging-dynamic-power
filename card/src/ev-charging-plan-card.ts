@@ -380,17 +380,17 @@ class EvChargingPlanCard extends LitElement {
       <ha-card>
         <div class="header">
           <div class="title">${title || t.card_name}</div>
+          ${power
+            ? html`<div class="power" title=${t.charger_power} aria-label="${t.charger_power}: ${power}">
+                <ha-icon icon="mdi:ev-station"></ha-icon>${power}
+              </div>`
+            : nothing}
           <div class="status" data-mode=${state}>
             ${(MODES as string[]).includes(state)
               ? html`<ha-icon .icon=${ICONS[state as Mode]}></ha-icon>`
               : nothing}
             <span>${stateLabel}</span>
           </div>
-          ${power
-            ? html`<div class="power" title=${t.charger_power} aria-label="${t.charger_power}: ${power}">
-                <ha-icon icon="mdi:ev-station"></ha-icon>${power}
-              </div>`
-            : nothing}
         </div>
 
         ${this._renderProfiles()}
@@ -771,7 +771,7 @@ class EvChargingPlanCard extends LitElement {
       margin-bottom: 12px;
     }
     .title {
-      flex: 1 1 8em;
+      flex: 1 1 3em;
       min-width: 0;
       font-size: 1.15em;
       font-weight: 500;
