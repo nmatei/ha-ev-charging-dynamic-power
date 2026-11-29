@@ -48,9 +48,22 @@ The grid sensor must be the **net** power at the grid connection: positive when 
 
 ## Installation
 
-1. In HACS, open the menu → **Custom repositories**, add `https://github.com/nmatei/ha-ev-charging-dynamic-power` with type **Integration**.
+**Home Assistant 2026.11 or newer (Marketplace)**
+
+1. Open **Settings → Marketplace**.
+2. Under **Add from link**, enter `https://github.com/nmatei/ha-ev-charging-dynamic-power` (or `nmatei/ha-ev-charging-dynamic-power`). Connect your GitHub account if the dialog asks for it.
+3. Install **EV Charging Dynamic Power** and restart Home Assistant.
+
+**Home Assistant 2026.10 or older (HACS)**
+
+1. In HACS, open the three-dot menu → **Custom repositories**, add `https://github.com/nmatei/ha-ev-charging-dynamic-power` with type **Integration**.
 2. Install **EV Charging Dynamic Power** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and search for *EV Charging Dynamic Power*.
+
+**Manually**
+
+Copy the `custom_components/ev_charging_dynamic_power` folder into the `custom_components` folder of your Home Assistant configuration and restart.
+
+Then go to **Settings → Devices & services → Add integration** and search for *EV Charging Dynamic Power*.
 
 ## Setup
 
@@ -128,4 +141,4 @@ npm run build                         # writes custom_components/.../frontend/
 
 `card/test/test-page.html` shows the card with simulated data; serve the repository root with any static web server and open it.
 
-The built card is committed, because HACS installs the repository as it is. Pushing a tag `vX.Y.Z` that matches `version` in `manifest.json` publishes a release.
+The built card is committed, because the Marketplace (and HACS) install the repository as it is. Pushing a tag `vX.Y.Z` that matches `version` in `manifest.json` publishes a release.
