@@ -66,6 +66,20 @@ interface Profile {
 /** Which inline question, if any, is open under the profile tabs. */
 type Ask = 'duration' | 'add' | 'rename' | 'delete' | null;
 
+/**
+ * Row (0 or 1) of the drag thumb under each limit. Thumbs are wider than a
+ * narrow range, so limits closer than this alternate between two rows.
+ */
+const THUMB_CLEARANCE = 9; // battery %
+function thumbRows(plan: Segment[]): number[] {
+  const rows: number[] = [];
+  for (let i = 0; i < plan.length - 1; i++) {
+    const close = i > 0 && plan[i].to - plan[i - 1].to < THUMB_CLEARANCE;
+    rows.push(close ? 1 - rows[i - 1] : 0);
+  }
+  return rows;
+}
+
 class EvChargingPlanCard extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -359,6 +373,8 @@ class EvChargingPlanCard extends LitElement {
       ? t.mode[state as Mode]
       : (t.status[state] ?? state);
     const selected = this._selected !== null && this._selected < plan.length ? this._selected : null;
+    const power = this._chargerPower();
+    const rows = thumbRows(plan);
 
     return html`
       <ha-card>
@@ -370,6 +386,11 @@ class EvChargingPlanCard extends LitElement {
               : nothing}
             <span>${stateLabel}</span>
           </div>
+          ${power
+            ? html`<div class="power" title=${t.charger_power} aria-label="${t.charger_power}: ${power}">
+                <ha-icon icon="mdi:ev-station"></ha-icon>${power}
+              </div>`
+            : nothing}
         </div>
 
         ${this._renderProfiles()}
@@ -400,7 +421,7 @@ class EvChargingPlanCard extends LitElement {
             })}
             ${plan.slice(0, -1).map(
               (segment, index) => html`<div
-                class="handle ${this._dragging === index ? 'dragging' : ''}"
+                class="handle ${this._dragging === index ? 'dragging' : ''} ${rows[index] ? 'low' : ''}"
                 style="left:${segment.to}%"
                 role="slider"
                 tabindex="0"
@@ -416,11 +437,11 @@ class EvChargingPlanCard extends LitElement {
                 @keydown=${(e: KeyboardEvent) => this._handleKey(e, index)}
               >
                 <span class="grip"></span>
-                <span class="handle-value">${segment.to}</span>
+                <span class="thumb">${segment.to}</span>
               </div>`,
             )}
           </div>
-          <div class="axis">
+          <div class="axis ${rows.includes(1) ? 'two-rows' : ''}">
             ${[0, 25, 50, 75, 100].map(
               (tick) => html`<span style="left:${tick}%">${tick}</span>`,
             )}
@@ -628,7 +649,6 @@ class EvChargingPlanCard extends LitElement {
     const segment = plan[index];
     const from = segmentFrom(plan, index);
     const field = currentField(segment.mode);
-    const power = this._chargerPower();
     const chargeModes = (this._entity?.attributes?.charge_mode_options as string[] | undefined) ?? [];
     const showChargeMode = chargeModes.length > 0 && segment.mode !== 'off';
     // Keep showing a saved value the charger no longer lists, so it is not lost silently.
@@ -646,11 +666,6 @@ class EvChargingPlanCard extends LitElement {
             <div class="range">${from}% – ${segment.to}%</div>
             <div class="sub">${t.mode[segment.mode]}</div>
           </div>
-          ${power
-            ? html`<div class="power" title=${t.charger_power} aria-label="${t.charger_power}: ${power}">
-                <ha-icon icon="mdi:ev-station"></ha-icon>${power}
-              </div>`
-            : nothing}
           <button class="icon-btn" aria-label=${t.close} title=${t.close} @click=${() => (this._selected = null)}>
             <ha-icon icon="mdi:close"></ha-icon>
           </button>
@@ -824,7 +839,7 @@ class EvChargingPlanCard extends LitElement {
       background: var(--on-mode);
       opacity: 0.85;
     }
-    .segment:focus-visible, .handle:focus-visible, .chip:focus-visible, .btn:focus-visible,
+    .segment:focus-visible, .chip:focus-visible, .btn:focus-visible,
     .icon-btn:focus-visible, input:focus-visible {
       outline: 2px solid var(--primary-color, #03a9f4);
       outline-offset: 2px;
@@ -839,36 +854,63 @@ class EvChargingPlanCard extends LitElement {
       text-overflow: ellipsis;
     }
 
+    /* A limit: a thin line across the bar, which lets taps through to the
+       ranges on either side, and a thumb under the bar to drag it by. */
     .handle {
       position: absolute;
       top: -4px;
       bottom: -4px;
-      width: 28px;
-      margin-left: -14px;
+      width: 0;
       z-index: 2;
-      display: flex;
-      justify-content: center;
-      cursor: ew-resize;
-      touch-action: none;
+      pointer-events: none;
     }
     .grip {
-      width: 8px;
-      border-radius: 4px;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -3px;
+      width: 6px;
+      border-radius: 3px;
       background: var(--card-background-color, #fff);
       border: 1px solid var(--secondary-text-color, #888);
       box-sizing: border-box;
     }
-    .handle:hover .grip, .handle.dragging .grip {
-      background: var(--primary-text-color);
-    }
-    .handle-value {
+    .thumb {
       position: absolute;
       top: calc(100% + 2px);
-      font-size: 0.72em;
+      left: -19px;
+      width: 38px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      border-radius: 13px;
+      border: 1px solid var(--secondary-text-color, #888);
+      font-size: 0.8em;
       font-weight: 600;
-      color: var(--primary-text-color);
       font-variant-numeric: tabular-nums;
+      color: var(--primary-text-color);
+      background: var(--card-background-color, #fff);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      cursor: ew-resize;
+      touch-action: none;
+      pointer-events: auto;
+      user-select: none;
+      -webkit-user-select: none;
     }
+    /* Limits close together put every other thumb on a second row. */
+    .handle.low .thumb { top: calc(100% + 30px); }
+    .handle.low .grip { bottom: -30px; }
+    .thumb:hover, .handle.dragging .thumb, .handle:focus-visible .thumb {
+      color: var(--card-background-color, #fff);
+      background: var(--primary-text-color);
+    }
+    .handle:focus-visible { outline: none; }
+    .handle:focus-visible .thumb {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: 2px;
+    }
+    .handle.dragging .grip { background: var(--primary-text-color); }
 
     /* Battery marker: a label pointing at the bar, with a notch under it,
        so it never runs across the text inside a segment. */
@@ -904,11 +946,12 @@ class EvChargingPlanCard extends LitElement {
 
     .axis {
       position: relative;
-      height: 34px;
-      margin-top: 18px;
+      height: 28px;
+      margin-top: 36px;
       font-size: 0.72em;
       color: var(--secondary-text-color);
     }
+    .axis.two-rows { margin-top: 64px; }
     .axis span { position: absolute; transform: translateX(-50%); }
     .axis span:first-child { transform: none; }
     .axis span:last-child { transform: translateX(-100%); }
@@ -1043,6 +1086,8 @@ class EvChargingPlanCard extends LitElement {
     /* Live charger power, top right of the range panel. */
     .power {
       display: inline-flex;
+      min-height: 26px;
+      box-sizing: border-box;
       align-items: center;
       gap: 4px;
       flex: none;

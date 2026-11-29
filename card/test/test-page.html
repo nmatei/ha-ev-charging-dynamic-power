@@ -113,6 +113,16 @@
         activeId = 'fast100';
         revert = { to: 'default', at: new Date(Date.now() + 4 * 3600e3).toISOString() };
       }
+      if (params.has('narrow')) {
+        // Two limits 5 % apart, to check the narrow range stays tappable.
+        profiles[0].plan = [
+          { to: 30, mode: 'fast' },
+          { to: 45, mode: 'pv_min', min_current: 8 },
+          { to: 50, mode: 'grid_pv', current: 10 },
+          { to: 55, mode: 'pv_only' },
+          { to: 100, mode: 'off' },
+        ];
+      }
       let soc = Number(params.get('soc') ?? 47);
       let language = params.get('lang') ?? 'en';
       if (params.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
@@ -213,6 +223,14 @@
       for (const selector of params.getAll('click')) {
         root.querySelector(selector).click();
         await new Promise((r) => setTimeout(r, 350));
+        await card.updateComplete;
+      }
+      if (params.has('hit')) {
+        // Tap the middle of range N the way a pointer would: whatever element
+        // is on top at that point receives the click.
+        const target = root.querySelectorAll('.segment')[Number(params.get('hit'))];
+        const box = target.getBoundingClientRect();
+        root.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2).click();
         await card.updateComplete;
       }
       if (params.has('select')) {
