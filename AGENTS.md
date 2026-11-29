@@ -92,7 +92,6 @@ Observed from history; nothing enforces it.
 - **Custom integrations read `translations/en.json`**, there is no `strings.json`.
 - **Checking the card visually.** Serve the repo root (`python3 -m http.server`) and open `card/test/test-page.html`. URL parameters put the card in a state for a headless screenshot: `select=N`, `mode=X`, `tab=N`, `click=<selector>`, `hit=N`, `timed`, `narrow`, `labels`, `width=330`, `theme=light`, `lang=ro`, `soc=N`, `power=N`. Its `ha-icon` and `ha-card` are stand-ins, so icons there are not the real ones.
 - **What a range shows depends on its width in pixels** (CSS container queries on `.segment`), not on its share of the bar. Check narrow ranges at phone width too.
-- **`gh` is logged in to two accounts and the active one is not this repo's.** `git push` over SSH works as is; for `gh` commands that change this repo use `GH_TOKEN=$(gh auth token --user nmatei) gh …`.
 - **The owner's live Home Assistant may be reachable through an MCP server.** Read from it freely; changing anything there (calling actions, reloading entries) needs the owner's say-so first — it controls a real charger.
 
 ## Domain context
