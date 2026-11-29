@@ -1,0 +1,74 @@
+"""Constants for EV Charging Dynamic Power."""
+
+from __future__ import annotations
+
+DOMAIN = "ev_charging_dynamic_power"
+VERSION = "0.1.0"
+
+PLATFORMS = ["sensor", "switch"]
+
+# --- config entry keys -------------------------------------------------------
+CONF_SOC_ENTITY = "soc_entity"
+CONF_CHARGER_ENTITY = "charger_entity"
+CONF_CHARGER_TYPE = "charger_type"
+CONF_CAR_CHARGING_SWITCH = "car_charging_switch"
+CONF_PLUG_ENTITY = "plug_entity"
+CONF_MAX_CURRENT = "max_current"
+
+# V2C (native regulation)
+CONF_V2C_HOST = "v2c_host"
+CONF_DYNAMIC_SWITCH = "dynamic_switch"
+CONF_PAUSE_SWITCH = "pause_switch"
+CONF_INTENSITY_NUMBER = "intensity_number"
+CONF_MIN_INTENSITY_NUMBER = "min_intensity_number"
+CONF_V2C_SWAP_PV_MODES = "v2c_swap_pv_modes"
+
+# Calculated regulation (Shelly TOP AC / generic)
+CONF_CURRENT_NUMBER = "current_number"
+CONF_CHARGER_SWITCH = "charger_switch"
+CONF_CHARGER_POWER_ENTITY = "charger_power_entity"
+CONF_GRID_POWER_ENTITY = "grid_power_entity"
+CONF_INVERT_GRID = "invert_grid"
+CONF_PHASES = "phases"
+
+CHARGER_AUTO = "auto"
+CHARGER_V2C = "v2c"
+CHARGER_SHELLY_TOP_AC = "shelly_top_ac"
+CHARGER_GENERIC = "generic"
+CHARGER_TYPES = [CHARGER_V2C, CHARGER_SHELLY_TOP_AC, CHARGER_GENERIC]
+
+# --- charging modes ----------------------------------------------------------
+MODE_FAST = "fast"
+MODE_GRID_PV = "grid_pv"
+MODE_PV_MIN = "pv_min"
+MODE_PV_ONLY = "pv_only"
+MODE_OFF = "off"
+MODES = [MODE_FAST, MODE_GRID_PV, MODE_PV_MIN, MODE_PV_ONLY, MODE_OFF]
+
+# Controller statuses reported when no segment is being applied.
+STATUS_DISABLED = "disabled"
+STATUS_UNPLUGGED = "unplugged"
+STATUS_WAITING = "waiting"  # battery level not known yet
+STATUSES = [STATUS_DISABLED, STATUS_UNPLUGGED, STATUS_WAITING]
+
+MIN_CURRENT = 6
+MAX_CURRENT = 32
+DEFAULT_VOLTAGE = 230
+
+# Battery % a level must drop below a boundary before falling back to the
+# previous segment, so a value hovering on a boundary does not flip modes.
+SOC_HYSTERESIS = 1.0
+
+TICK_SECONDS = 10
+
+# V2C local API ``DynamicPowerMode`` values. V2C's own documentation disagrees
+# about 2 and 3; these follow the newer HTTP sheet and pytrydan. The
+# ``v2c_swap_pv_modes`` option swaps them.
+V2C_MODE_PV_MIN = 2
+V2C_MODE_PV_ONLY = 3
+
+SERVICE_SET_PLAN = "set_plan"
+ATTR_PLAN = "plan"
+
+CARD_FILENAME = "ev-charging-plan-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILENAME}"

@@ -1,0 +1,203 @@
+"""Chargers that only take a current limit: we do the PV regulation.
+
+Used for the Shelly TOP AC and for any charger exposing a current ``number``
+(and optionally a start/stop ``switch``). The surplus is derived from a net
+grid power sensor at the grid connection point (positive = import,
+negative = export).
+"""
+
+from __future__ import annotations
+
+from collections import deque
+import logging
+import math
+import time
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+from ..const import (
+    CONF_CHARGER_POWER_ENTITY,
+    CONF_CHARGER_SWITCH,
+    CONF_CURRENT_NUMBER,
+    CONF_GRID_POWER_ENTITY,
+    CONF_INVERT_GRID,
+    CONF_MAX_CURRENT,
+    CONF_PHASES,
+    DEFAULT_VOLTAGE,
+    MIN_CURRENT,
+    MODE_FAST,
+    MODE_GRID_PV,
+    MODE_OFF,
+    MODE_PV_MIN,
+)
+from ..plan import Segment
+from .base import ChargerAdapter, float_state, power_watts
+
+_LOGGER = logging.getLogger(__name__)
+
+DEFAULT_MAX_CURRENT = 16
+# Surplus is averaged over this window to ride out clouds and kettles.
+AVERAGE_SECONDS = 30
+# Minimum time between two current changes while regulating.
+ADJUST_SECONDS = 10
+# PV-only: surplus must be missing / present this long before stop / start.
+STOP_DELAY_SECONDS = 120
+START_DELAY_SECONDS = 60
+
+
+class CalculatedAdapter(ChargerAdapter):
+    """Regulates the charging current from the smart meter reading."""
+
+    def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
+        super().__init__(hass, config)
+        self._number: str = config[CONF_CURRENT_NUMBER]
+        self._switch: str | None = config.get(CONF_CHARGER_SWITCH)
+        self._charger_power: str | None = config.get(CONF_CHARGER_POWER_ENTITY)
+        self._grid: str | None = config.get(CONF_GRID_POWER_ENTITY)
+        self._invert = bool(config.get(CONF_INVERT_GRID))
+        self._phases = int(config.get(CONF_PHASES) or 1)
+        self._samples: deque[tuple[float, float]] = deque()
+        self._last_adjust = 0.0
+        self._lacking_since: float | None = None
+        self._enough_since: float | None = None
+        self._pv_running = False
+        self._warned_no_switch = False
+        self._now = time.monotonic  # replaceable clock, for tests
+
+    @property
+    def charger_key(self) -> str:
+        return f"number:{self._number}"
+
+    def reset(self) -> None:
+        super().reset()
+        self._samples.clear()
+        self._lacking_since = None
+        self._enough_since = None
+        self._pv_running = False
+
+    # --- measurements --------------------------------------------------------
+
+    def _limits(self) -> tuple[float, float]:
+        low, high = self._number_limits(
+            self._number, MIN_CURRENT, DEFAULT_MAX_CURRENT
+        )
+        configured = self.config.get(CONF_MAX_CURRENT)
+        if configured:
+            high = min(high, float(configured))
+        return low, max(low, high)
+
+    def _charger_watts(self) -> float:
+        """Power the charger is drawing right now."""
+        measured = power_watts(self.hass, self._charger_power)
+        if measured is not None:
+            return max(0.0, measured)
+        # No power sensor: assume it draws what we asked for while running.
+        if self._switch and self._is_on(self._switch) is False:
+            return 0.0
+        amps = float_state(self.hass, self._number) or 0.0
+        return amps * DEFAULT_VOLTAGE * self._phases
+
+    def _surplus_amps(self, now: float) -> float | None:
+        """Current the car could draw without importing, averaged."""
+        grid = power_watts(self.hass, self._grid)
+        if grid is None:
+            return None
+        if self._invert:
+            grid = -grid
+        available = self._charger_watts() - grid
+        self._samples.append((now, available / (DEFAULT_VOLTAGE * self._phases)))
+        while self._samples and now - self._samples[0][0] > AVERAGE_SECONDS:
+            self._samples.popleft()
+        return sum(amps for _, amps in self._samples) / len(self._samples)
+
+    # --- actions -------------------------------------------------------------
+
+    async def _stop(self) -> None:
+        self.wants_charging = False
+        self.target_current = 0
+        if self._switch:
+            await self._set_switch(self._switch, False)
+            return
+        # Without a start/stop switch the best we can do is the minimum.
+        if not self._warned_no_switch:
+            self._warned_no_switch = True
+            _LOGGER.warning(
+                "No start/stop switch configured for %s: charging cannot be "
+                "stopped, only limited to the minimum current",
+                self._number,
+            )
+        await self._set_number(self._number, self._limits()[0])
+
+    async def _charge_at(self, amps: float, now: float, *, regulate: bool) -> None:
+        """Charge at ``amps``. Regulated changes are rate limited."""
+        self.wants_charging = True
+        self.target_current = amps
+        rate_limited = regulate and now - self._last_adjust < ADJUST_SECONDS
+        if not rate_limited and await self._set_number(self._number, amps):
+            self._last_adjust = now
+        await self._set_switch(self._switch, True)
+
+    async def async_apply(self, segment: Segment) -> None:
+        now = self._now()
+        low, high = self._limits()
+        mode = segment.mode
+
+        if mode == MODE_OFF:
+            self._pv_running = False
+            await self._stop()
+            return
+
+        if mode in (MODE_FAST, MODE_GRID_PV):
+            self._pv_running = False
+            amps = high
+            if segment.current:
+                amps = min(high, max(low, float(segment.current)))
+            await self._charge_at(amps, now, regulate=False)
+            return
+
+        surplus = self._surplus_amps(now)
+        if surplus is None:
+            self.last_error = "Grid power sensor unavailable"
+        else:
+            self.last_error = None
+
+        if mode == MODE_PV_MIN:
+            self._pv_running = True
+            floor = min(high, max(low, float(segment.min_current or low)))
+            amps = floor if surplus is None else max(floor, math.floor(surplus))
+            await self._charge_at(min(high, amps), now, regulate=True)
+            return
+
+        # PV only: charge when the surplus covers the charger's minimum.
+        if surplus is None:
+            # Without a meter reading we cannot tell; do not draw from grid.
+            self._pv_running = False
+            await self._stop()
+            return
+
+        if surplus >= low:
+            self._lacking_since = None
+            if self._enough_since is None:
+                self._enough_since = now
+            if self._pv_running or now - self._enough_since >= START_DELAY_SECONDS:
+                self._pv_running = True
+                await self._charge_at(
+                    min(high, math.floor(surplus)), now, regulate=True
+                )
+            else:
+                await self._stop()
+            return
+
+        self._enough_since = None
+        if not self._pv_running:
+            await self._stop()
+            return
+        if self._lacking_since is None:
+            self._lacking_since = now
+        if now - self._lacking_since >= STOP_DELAY_SECONDS:
+            self._pv_running = False
+            await self._stop()
+        else:
+            # Ride out a short dip at the minimum current.
+            await self._charge_at(low, now, regulate=True)

@@ -1,0 +1,13 @@
+set_plan:
+  target:
+    entity:
+      integration: ev_charging_dynamic_power
+      domain: sensor
+  fields:
+    plan:
+      required: true
+      example: >-
+        [{"to": 30, "mode": "fast"}, {"to": 80, "mode": "pv_min", "min_current": 8},
+        {"to": 100, "mode": "off"}]
+      selector:
+        object:

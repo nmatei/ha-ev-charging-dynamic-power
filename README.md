@@ -1,0 +1,131 @@
+# EV Charging Dynamic Power
+
+A Home Assistant integration that charges your electric car differently depending on how full the battery is. You draw ranges on a 0–100 % battery bar and pick a charging mode for each one:
+
+| Battery | Mode |
+|---|---|
+| 0–30 % | Fast charge |
+| 30–60 % | PV + minimum power, at least 8 A |
+| 60–80 % | PV + minimum power, at least 6 A |
+| 80–90 % | PV exclusive |
+| 90–100 % | No charging |
+
+That table is the plan you get after installing; change it from the dashboard card.
+
+> **Status: early release.** The logic is covered by automated tests against simulated entities, but it has not yet been run against real chargers. Watch the first charging sessions, and see [Before you rely on it](#before-you-rely-on-it).
+
+## Charging modes
+
+| Mode | What happens |
+|---|---|
+| **Fast charge** | Full current, from the grid if needed. |
+| **Grid + PV** | A fixed current you choose. |
+| **PV + minimum power** | Follows the solar surplus, but never drops below the minimum current you set. |
+| **PV exclusive** | Charges only from solar surplus; stops when there is none. |
+| **No charging** | The charger is paused / stopped. |
+
+## What is supported
+
+| | Supported | Notes |
+|---|---|---|
+| Cars | Any car with a battery level sensor | Tested layouts: Volvo (core `volvo` integration) and MG (`mg_saic`). For MG the integration also presses the car's "start charging" switch when the car sits idle on the cable. |
+| Chargers | V2C Trydan, Shelly TOP AC, any charger with a current-limit `number` | See below for how each is driven. |
+| Smart meter | Any net grid power sensor (Shelly EM / 3EM / Pro detected automatically) | Only needed for chargers that cannot follow the sun on their own. |
+
+### V2C Trydan
+
+The charger does its own solar regulation; the integration only tells it what to do. It uses the entities of the core `v2c` integration (dynamic intensity modulation, pause session, intensity, min intensity).
+
+Switching between "PV + minimum power" and "PV exclusive" is not available as an entity, so the integration writes it to the charger's local API (`http://<charger-ip>/write/DynamicPowerMode=…`). The charger's address is picked up from the `v2c` integration. If you leave the address empty, the charger stays in whichever PV mode is selected in the V2C app, and only the modulation switch and minimum intensity are changed.
+
+The charger needs its own meter configured in the V2C app for its PV modes to work.
+
+### Shelly TOP AC and other chargers
+
+These only accept a current limit, so the integration does the regulation: every 10 seconds it reads the grid power, works out how much current the car can take without importing, and adjusts the limit. The surplus is averaged over 30 seconds. In PV exclusive, charging starts after one minute of sufficient surplus and stops after two minutes without it.
+
+The grid sensor must be the **net** power at the grid connection: positive when importing, negative when exporting. If yours is the other way round, turn on "Invert the smart meter sign".
+
+## Installation
+
+1. In HACS, open the menu → **Custom repositories**, add `https://github.com/nmatei/ha-ev-charging-dynamic-power` with type **Integration**.
+2. Install **EV Charging Dynamic Power** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and search for *EV Charging Dynamic Power*.
+
+## Setup
+
+1. Give the pair a name (for example "Volvo on V2C"), pick the car's **battery level** sensor and **any one entity** of the charger.
+2. The next screen lists the other entities found on those devices. Correct anything that is wrong and submit.
+
+To change entities later, open the integration and choose **Configure**.
+
+Add the integration once per car + charger pair. When two pairs use the same charger, only one can be active: turning on "Follow charging plan" for one turns it off for the other.
+
+## Dashboard card
+
+Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair's *Charging mode* sensor. No separate card installation is needed.
+
+- Drag the limits between ranges (arrow keys also work; hold Shift for 1 % steps).
+- Tap a range to change its mode and current, split it, or delete it.
+- **Save** applies the plan immediately.
+
+```yaml
+type: custom:ev-charging-plan-card
+entity: sensor.volvo_on_v2c_charging_mode
+title: Volvo        # optional
+step: 5             # optional, drag step in %
+```
+
+## Entities
+
+Per car + charger pair:
+
+| Entity | Purpose |
+|---|---|
+| `sensor.<name>_charging_mode` | The mode being applied, or `unplugged` / `disabled` / `waiting`. Attributes hold the plan, the active range, and the last error. |
+| `sensor.<name>_target_current` | Current requested from the charger (unknown while a V2C regulates on its own). |
+| `switch.<name>_follow_charging_plan` | Turn off to make the integration leave the charger alone. |
+
+The plan can also be set from an automation:
+
+```yaml
+action: ev_charging_dynamic_power.set_plan
+target:
+  entity_id: sensor.volvo_on_v2c_charging_mode
+data:
+  plan:
+    - { to: 30, mode: fast }
+    - { to: 80, mode: pv_min, min_current: 8 }
+    - { to: 100, mode: "off" }
+```
+
+Each range ends at `to` and starts where the previous one ends; the last must end at 100. Modes: `fast`, `grid_pv`, `pv_min`, `pv_only`, `off`. Optional `current` (fast, grid_pv) and `min_current` (pv_min) are in amps, 6–32.
+
+## Behaviour worth knowing
+
+- Nothing is changed on the charger while no car is plugged in, while the pair is switched off, or while the battery level is unknown.
+- A battery level sitting exactly on a limit does not flip modes back and forth: it has to drop 1 % under the limit to fall back to the lower range.
+- Manual changes made on the charger are overwritten within about 10 seconds while a car is plugged in. Turn off "Follow charging plan" to take manual control.
+- On a V2C, setting a PV mode replaces the timed-power schedule configured in the V2C app.
+
+## Before you rely on it
+
+1. **V2C: check the PV mode values.** V2C's own documentation disagrees on which number means "PV + minimum power" and which "PV exclusive". With the car in a PV + minimum range, open the V2C app and check the mode shown. If it shows the opposite one, open **Configure** and turn on "Swap the PV mode values".
+2. **Smart meter sign.** With solar producing and the car not charging, the grid sensor should be negative. If not, turn on "Invert the smart meter sign".
+3. Watch one full session across a range limit and confirm the charger does what the *Charging mode* sensor says.
+
+## Development
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+.venv/bin/pytest                      # integration tests
+
+cd card
+npm install
+npm test && npm run typecheck         # card logic tests
+npm run build                         # writes custom_components/.../frontend/
+```
+
+`card/test/test-page.html` shows the card with simulated data; serve the repository root with any static web server and open it.
+
+The built card is committed, because HACS installs the repository as it is. Pushing a tag `vX.Y.Z` that matches `version` in `manifest.json` publishes a release.

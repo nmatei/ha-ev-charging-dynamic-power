@@ -1,0 +1,20 @@
+{
+  "domain": "ev_charging_dynamic_power",
+  "name": "EV Charging Dynamic Power",
+  "after_dependencies": [
+    "frontend"
+  ],
+  "codeowners": [
+    "@nmatei"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/nmatei/ha-ev-charging-dynamic-power",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/nmatei/ha-ev-charging-dynamic-power/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

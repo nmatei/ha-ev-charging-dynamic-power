@@ -1,0 +1,139 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mașină și stație",
+        "description": "Alege senzorul de nivel al bateriei și oricare entitate a stației. Celelalte entități sunt găsite automat și afișate la pasul următor.",
+        "data": {
+          "name": "Nume",
+          "soc_entity": "Nivel baterie mașină",
+          "charger_entity": "Orice entitate a stației",
+          "charger_type": "Tip stație"
+        },
+        "data_description": {
+          "name": "De exemplu „Volvo pe V2C”.",
+          "charger_entity": "De exemplu limita de curent a stației sau comutatorul de pauză."
+        }
+      },
+      "entities": {
+        "title": "Verifică entitățile",
+        "description": "Tip stație: {charger_type}. Acestea au fost detectate automat; corectează ce nu e în regulă.",
+        "data": {
+          "plug_entity": "Mașină conectată la priză",
+          "car_charging_switch": "Comutator start/stop încărcare (mașină)",
+          "dynamic_switch": "Comutator modulare dinamică a intensității",
+          "pause_switch": "Comutator pauză sesiune",
+          "intensity_number": "Intensitate",
+          "min_intensity_number": "Intensitate minimă",
+          "v2c_host": "Adresa IP a stației",
+          "v2c_swap_pv_modes": "Inversează valorile modurilor PV",
+          "current_number": "Limită de curent stație",
+          "charger_switch": "Comutator start/stop stație",
+          "charger_power_entity": "Putere stație",
+          "grid_power_entity": "Putere rețea (smart meter)",
+          "invert_grid": "Inversează semnul smart meter-ului",
+          "phases": "Faze pe care încarcă mașina",
+          "max_current": "Curent maxim de încărcare"
+        },
+        "data_description": {
+          "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
+          "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
+          "v2c_host": "Folosită pentru a comuta stația între „PV + putere minimă” și „PV exclusiv”. Lasă gol pentru a păstra modul setat în aplicația V2C.",
+          "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
+          "charger_power_entity": "Fără ea, se presupune că stația consumă exact curentul primit.",
+          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
+          "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
+          "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Entități",
+        "data": {
+          "soc_entity": "Nivel baterie mașină",
+          "plug_entity": "Mașină conectată la priză",
+          "car_charging_switch": "Comutator start/stop încărcare (mașină)",
+          "dynamic_switch": "Comutator modulare dinamică a intensității",
+          "pause_switch": "Comutator pauză sesiune",
+          "intensity_number": "Intensitate",
+          "min_intensity_number": "Intensitate minimă",
+          "v2c_host": "Adresa IP a stației",
+          "v2c_swap_pv_modes": "Inversează valorile modurilor PV",
+          "current_number": "Limită de curent stație",
+          "charger_switch": "Comutator start/stop stație",
+          "charger_power_entity": "Putere stație",
+          "grid_power_entity": "Putere rețea (smart meter)",
+          "invert_grid": "Inversează semnul smart meter-ului",
+          "phases": "Faze pe care încarcă mașina",
+          "max_current": "Curent maxim de încărcare"
+        },
+        "data_description": {
+          "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
+          "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
+          "v2c_host": "Folosită pentru a comuta stația între „PV + putere minimă” și „PV exclusiv”. Lasă gol pentru a păstra modul setat în aplicația V2C.",
+          "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
+          "charger_power_entity": "Fără ea, se presupune că stația consumă exact curentul primit.",
+          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
+          "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
+          "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației."
+        }
+      }
+    }
+  },
+  "selector": {
+    "charger_type": {
+      "options": {
+        "auto": "Detectează automat",
+        "v2c": "V2C Trydan",
+        "shelly_top_ac": "Shelly TOP AC",
+        "generic": "Alta (limită de curent + start/stop)"
+      }
+    },
+    "phases": {
+      "options": {
+        "1": "Monofazat",
+        "3": "Trifazat"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "charging_mode": {
+        "name": "Mod de încărcare",
+        "state": {
+          "fast": "Încărcare rapidă",
+          "grid_pv": "Rețea + PV",
+          "pv_min": "PV + putere minimă",
+          "pv_only": "PV exclusiv",
+          "off": "Fără încărcare",
+          "disabled": "Dezactivat",
+          "unplugged": "Neconectată",
+          "waiting": "Se așteaptă date"
+        }
+      },
+      "target_current": {
+        "name": "Curent țintă"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Urmează planul de încărcare"
+      }
+    }
+  },
+  "services": {
+    "set_plan": {
+      "name": "Setează planul de încărcare",
+      "description": "Înlocuiește planul de încărcare: segmente de nivel al bateriei, fiecare cu un mod de încărcare.",
+      "fields": {
+        "plan": {
+          "name": "Plan",
+          "description": "Listă ordonată de segmente. Fiecare are „to” (procentul la care se termină; ultimul trebuie să fie 100), „mode” (fast, grid_pv, pv_min, pv_only, off) și opțional „current” sau „min_current” în amperi."
+        }
+      }
+    }
+  }
+}

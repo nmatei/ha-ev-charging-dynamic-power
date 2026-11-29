@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EV Charging Plan card – test page</title>
+    <style>
+      :root {
+        --card-background-color: #1c1c1e;
+        --primary-text-color: #e6e6e6;
+        --secondary-text-color: #9a9a9f;
+        --divider-color: #3a3a3d;
+        --secondary-background-color: #2a2a2d;
+        --primary-color: #03a9f4;
+        --text-primary-color: #fff;
+        --error-color: #ef5350;
+        --page: #111;
+      }
+      :root[data-theme='light'] {
+        --card-background-color: #fff;
+        --primary-text-color: #1f1f1f;
+        --secondary-text-color: #6b6b70;
+        --divider-color: #dcdce0;
+        --secondary-background-color: #f1f1f4;
+        --page: #f4f4f6;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, sans-serif;
+        background: var(--page);
+        color: var(--primary-text-color);
+      }
+      main { max-width: 520px; margin: 0 auto; display: grid; gap: 16px; }
+      pre { font-size: 12px; white-space: pre-wrap; color: var(--secondary-text-color); }
+      .bar { display: flex; gap: 8px; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <button id="theme">Toggle theme</button>
+        <button id="lang">Toggle language</button>
+        <label>Battery <input id="soc" type="range" min="0" max="100" value="47" /></label>
+      </div>
+      <div id="host"></div>
+      <pre id="log">Service calls appear here.</pre>
+    </main>
+
+    <script type="module">
+      // Stand-ins for the Home Assistant elements the card relies on.
+      customElements.define(
+        'ha-card',
+        class extends HTMLElement {
+          connectedCallback() {
+            this.style.cssText +=
+              ';display:block;background:var(--card-background-color);border-radius:12px;' +
+              'border:1px solid var(--divider-color)';
+          }
+        },
+      );
+      const GLYPHS = {
+        'mdi:flash': '⚡',
+        'mdi:transmission-tower': '🗼',
+        'mdi:solar-power': '☀︎+',
+        'mdi:white-balance-sunny': '☀︎',
+        'mdi:power': '⏻',
+        'mdi:close': '✕',
+        'mdi:arrow-split-vertical': '⇹',
+        'mdi:trash-can-outline': '🗑',
+      };
+      customElements.define(
+        'ha-icon',
+        class extends HTMLElement {
+          set icon(value) {
+            this.textContent = GLYPHS[value] ?? '•';
+          }
+          connectedCallback() {
+            if (this.hasAttribute('icon')) this.icon = this.getAttribute('icon');
+            this.style.cssText += ';font-size:14px;line-height:1';
+          }
+        },
+      );
+
+      await import('../../custom_components/ev_charging_dynamic_power/frontend/ev-charging-plan-card.js');
+
+      const params = new URLSearchParams(location.search);
+      const ENTITY = 'sensor.volvo_on_v2c_charging_mode';
+      let plan = [
+        { to: 30, mode: 'fast' },
+        { to: 60, mode: 'pv_min', min_current: 8 },
+        { to: 80, mode: 'pv_min', min_current: 6 },
+        { to: 90, mode: 'pv_only' },
+        { to: 100, mode: 'off' },
+      ];
+      let soc = Number(params.get('soc') ?? 47);
+      let language = params.get('lang') ?? 'en';
+      if (params.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
+      if (params.get('width')) document.querySelector('main').style.maxWidth = params.get('width') + 'px';
+
+      const card = document.createElement('ev-charging-plan-card');
+      card.setConfig({ entity: ENTITY });
+      document.getElementById('host').append(card);
+
+      function push() {
+        const index = plan.findIndex((s) => soc < s.to);
+        const active = index === -1 ? plan.length - 1 : index;
+        card.hass = {
+          language,
+          states: {
+            [ENTITY]: {
+              state: plan[active].mode,
+              attributes: {
+                friendly_name: 'Volvo on V2C Charging mode',
+                plan,
+                active_segment: active,
+                battery_level: soc,
+              },
+            },
+          },
+          async callService(domain, service, data, target) {
+            document.getElementById('log').textContent =
+              `${domain}.${service}\n` + JSON.stringify({ data, target }, null, 2);
+            await new Promise((r) => setTimeout(r, 300));
+            plan = data.plan;
+            push();
+          },
+        };
+      }
+      push();
+
+      document.getElementById('soc').value = soc;
+      document.getElementById('soc').addEventListener('input', (e) => {
+        soc = Number(e.target.value);
+        push();
+      });
+      document.getElementById('theme').addEventListener('click', () => {
+        const root = document.documentElement;
+        root.dataset.theme = root.dataset.theme === 'light' ? '' : 'light';
+      });
+      document.getElementById('lang').addEventListener('click', () => {
+        language = language === 'en' ? 'ro' : 'en';
+        push();
+      });
+
+      // ?select=N opens a segment's panel, ?mode=X then changes it: lets a
+      // headless screenshot show the editing states.
+      await card.updateComplete;
+      if (params.has('select')) {
+        card.shadowRoot.querySelectorAll('.segment')[Number(params.get('select'))].click();
+        await card.updateComplete;
+      }
+      if (params.has('mode')) {
+        card.shadowRoot.querySelector(`.chip[data-mode="${params.get('mode')}"]`).click();
+        await card.updateComplete;
+      }
+      document.body.dataset.ready = '1';
+    </script>
+  </body>
+</html>

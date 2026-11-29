@@ -1,0 +1,128 @@
+import type { Mode } from './plan';
+
+interface Strings {
+  mode: Record<Mode, string>;
+  mode_short: Record<Mode, string>;
+  mode_help: Record<Mode, string>;
+  status: Record<string, string>;
+  hint: string;
+  segments: string;
+  battery: string;
+  mode_label: string;
+  min_current: string;
+  current: string;
+  current_placeholder: string;
+  current_hint: string;
+  split: string;
+  delete: string;
+  save: string;
+  cancel: string;
+  saving: string;
+  unsaved: string;
+  close: string;
+  boundary: string;
+  no_entity: string;
+  not_found: string;
+  wrong_entity: string;
+  editor_entity: string;
+  editor_title: string;
+  editor_step: string;
+  card_name: string;
+  card_description: string;
+}
+
+const en: Strings = {
+  mode: {
+    fast: 'Fast charge',
+    grid_pv: 'Grid + PV',
+    pv_min: 'PV + minimum power',
+    pv_only: 'PV exclusive',
+    off: 'No charging',
+  },
+  mode_short: { fast: 'Fast', grid_pv: 'Grid + PV', pv_min: 'PV + min', pv_only: 'PV only', off: 'Off' },
+  mode_help: {
+    fast: 'Charges at full power, from the grid if needed.',
+    grid_pv: 'Charges at a fixed current, combining grid and solar.',
+    pv_min: 'Uses the solar surplus; when it is not enough, charges at the minimum current below.',
+    pv_only: 'Charges only from the solar surplus. Without surplus it does not charge.',
+    off: 'The car does not charge in this battery range.',
+  },
+  status: { disabled: 'Disabled', unplugged: 'Unplugged', waiting: 'Waiting for data' },
+  hint: 'Drag the limits · tap a range to edit',
+  segments: '{n} of {max} ranges',
+  battery: 'Battery',
+  mode_label: 'Mode',
+  min_current: 'Minimum current (A)',
+  current: 'Current (A)',
+  current_placeholder: 'max',
+  current_hint: 'Between {min} and {max} A. Empty = the charger maximum.',
+  split: 'Split',
+  delete: 'Delete range',
+  save: 'Save',
+  cancel: 'Cancel',
+  saving: 'Saving…',
+  unsaved: 'Unsaved changes',
+  close: 'Close',
+  boundary: 'Limit between ranges {a} and {b}',
+  no_entity: 'Pick the "Charging mode" sensor of an EV Charging Dynamic Power instance.',
+  not_found: 'Entity not found: {entity}',
+  wrong_entity: '{entity} has no charging plan. Pick the "Charging mode" sensor.',
+  editor_entity: 'Charging mode sensor',
+  editor_title: 'Title (optional)',
+  editor_step: 'Drag step (%)',
+  card_name: 'EV Charging Plan',
+  card_description: 'Choose how the car charges in each battery range.',
+};
+
+const ro: Strings = {
+  mode: {
+    fast: 'Încărcare rapidă',
+    grid_pv: 'Rețea + PV',
+    pv_min: 'PV + putere minimă',
+    pv_only: 'PV exclusiv',
+    off: 'Fără încărcare',
+  },
+  mode_short: { fast: 'Rapid', grid_pv: 'Rețea + PV', pv_min: 'PV + min', pv_only: 'Doar PV', off: 'Oprit' },
+  mode_help: {
+    fast: 'Încarcă la putere maximă, din rețea dacă e nevoie.',
+    grid_pv: 'Încarcă la un curent fix, combinând rețeaua cu panourile.',
+    pv_min: 'Folosește surplusul solar; când nu ajunge, încarcă la curentul minim de mai jos.',
+    pv_only: 'Încarcă doar din surplusul solar. Fără surplus nu încarcă.',
+    off: 'Mașina nu se încarcă în acest interval al bateriei.',
+  },
+  status: { disabled: 'Dezactivat', unplugged: 'Neconectată', waiting: 'Se așteaptă date' },
+  hint: 'Trage limitele · atinge un interval pentru a-l edita',
+  segments: '{n} din {max} intervale',
+  battery: 'Baterie',
+  mode_label: 'Mod',
+  min_current: 'Curent minim (A)',
+  current: 'Curent (A)',
+  current_placeholder: 'max',
+  current_hint: 'Între {min} și {max} A. Gol = maximul stației.',
+  split: 'Împarte',
+  delete: 'Șterge intervalul',
+  save: 'Salvează',
+  cancel: 'Anulează',
+  saving: 'Se salvează…',
+  unsaved: 'Modificări nesalvate',
+  close: 'Închide',
+  boundary: 'Limita dintre intervalele {a} și {b}',
+  no_entity: 'Alege senzorul „Mod de încărcare” al unei instanțe EV Charging Dynamic Power.',
+  not_found: 'Entitatea nu există: {entity}',
+  wrong_entity: '{entity} nu are plan de încărcare. Alege senzorul „Mod de încărcare”.',
+  editor_entity: 'Senzorul „Mod de încărcare”',
+  editor_title: 'Titlu (opțional)',
+  editor_step: 'Pas la tragere (%)',
+  card_name: 'Plan de încărcare EV',
+  card_description: 'Alege cum se încarcă mașina în fiecare interval al bateriei.',
+};
+
+const LANGUAGES: Record<string, Strings> = { en, ro };
+
+export function strings(language: string | undefined): Strings {
+  return LANGUAGES[(language || 'en').split('-')[0]] ?? en;
+}
+
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+}
