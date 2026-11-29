@@ -25,7 +25,6 @@
           "pause_switch": "Comutator pauză sesiune",
           "intensity_number": "Intensitate",
           "min_intensity_number": "Intensitate minimă",
-          "v2c_host": "Adresa IP a stației",
           "v2c_swap_pv_modes": "Inversează valorile modurilor PV",
           "current_number": "Limită de curent stație",
           "charger_switch": "Comutator start/stop stație",
@@ -39,7 +38,6 @@
         "data_description": {
           "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
-          "v2c_host": "Folosită pentru a comuta stația între „PV + putere minimă” și „PV exclusiv”. Lasă gol pentru a păstra modul setat în aplicația V2C.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
           "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
           "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",
@@ -62,7 +60,6 @@
           "pause_switch": "Comutator pauză sesiune",
           "intensity_number": "Intensitate",
           "min_intensity_number": "Intensitate minimă",
-          "v2c_host": "Adresa IP a stației",
           "v2c_swap_pv_modes": "Inversează valorile modurilor PV",
           "current_number": "Limită de curent stație",
           "charger_switch": "Comutator start/stop stație",
@@ -76,7 +73,6 @@
         "data_description": {
           "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
-          "v2c_host": "Folosită pentru a comuta stația între „PV + putere minimă” și „PV exclusiv”. Lasă gol pentru a păstra modul setat în aplicația V2C.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
           "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
           "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export.",

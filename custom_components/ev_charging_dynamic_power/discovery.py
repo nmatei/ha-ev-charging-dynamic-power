@@ -9,6 +9,7 @@ Everything found here is a suggestion the user can correct in the form.
 from __future__ import annotations
 
 from collections.abc import Iterable
+import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -31,10 +32,11 @@ from .const import (
     CONF_MIN_INTENSITY_NUMBER,
     CONF_PAUSE_SWITCH,
     CONF_PLUG_ENTITY,
-    CONF_V2C_HOST,
 )
 
 V2C_PLATFORMS = ("v2c", "v2c_trydan")
+# An IPv4 address or a host name; rules out "unknown" / "unavailable".
+_HOST_RE = re.compile(r"\d{1,3}(\.\d{1,3}){3}|[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
 
 
 def _siblings(hass: HomeAssistant, entity_id: str | None) -> list[er.RegistryEntry]:
@@ -128,7 +130,25 @@ def guess_charger_type(hass: HomeAssistant, charger_entity: str) -> str:
     return CHARGER_GENERIC
 
 
-def _v2c_host(hass: HomeAssistant, charger_entity: str) -> str | None:
+def v2c_host(hass: HomeAssistant, charger_entity: str | None) -> str | None:
+    """Address of the V2C charger owning ``charger_entity``, if it can be found.
+
+    Read from the charger's own "IP address" sensor first, since that follows
+    the charger when its address changes, then from the ``v2c`` config entry.
+    """
+    if not charger_entity:
+        return None
+    sensor = _find(
+        _siblings(hass, charger_entity),
+        "sensor",
+        translation_keys=("ip_address",),
+        uid_suffixes=("_ip_address",),
+        id_suffixes=("_ip_address",),
+    )
+    state = hass.states.get(sensor) if sensor else None
+    if state is not None and _HOST_RE.fullmatch(state.state):
+        return state.state
+
     entry = er.async_get(hass).async_get(charger_entity)
     if entry is None or not entry.config_entry_id:
         return None
@@ -150,8 +170,6 @@ def discover_charger(
             found[key] = entity_id
 
     if charger_type == CHARGER_V2C:
-        if host := _v2c_host(hass, charger_entity):
-            found[CONF_V2C_HOST] = host
         put(
             CONF_DYNAMIC_SWITCH,
             _find(

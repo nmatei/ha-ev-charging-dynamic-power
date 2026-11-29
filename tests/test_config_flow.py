@@ -14,6 +14,7 @@ from custom_components.ev_charging_dynamic_power.discovery import (
     discover_charger,
     discover_grid_meter,
     guess_charger_type,
+    v2c_host,
 )
 
 from .conftest import Calls
@@ -124,7 +125,6 @@ async def test_discovers_volvo_on_v2c(hass: HomeAssistant) -> None:
     assert guess_charger_type(hass, picked) == "v2c"
     p = "evse_192_168_68_121"
     assert discover_charger(hass, picked, "v2c") == {
-        "v2c_host": "192.168.68.121",
         "dynamic_switch": f"switch.{p}_dynamic_intensity_modulation",
         "pause_switch": f"switch.{p}_pause_session",
         "min_intensity_number": f"number.{p}_min_intensity",
@@ -302,7 +302,6 @@ async def test_entries_older_than_a_setting_get_it_discovered(
         "pause_switch": f"switch.{p}_pause_session",
         "intensity_number": f"number.{p}_intensity",
         "min_intensity_number": f"number.{p}_min_intensity",
-        "v2c_host": "192.168.68.121",
     }
     entry = MockConfigEntry(domain=DOMAIN, title="Volvo", data=old)
     entry.add_to_hass(hass)
@@ -329,3 +328,57 @@ async def test_entries_older_than_a_setting_get_it_discovered(
     config = hass.data[DOMAIN][entry.entry_id].config
     assert config["charge_mode_select"] is None
     assert config["charger_power_entity"] == f"sensor.{p}_charge_power"
+
+
+async def test_v2c_address_is_found_without_asking(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    add_v2c(hass)  # the v2c config entry holds 192.168.68.121
+    p = "evse_192_168_68_121"
+    picked = f"switch.{p}_pause_session"
+    assert v2c_host(hass, picked) == "192.168.68.121"
+
+    # The charger's own IP sensor wins: it follows an address change.
+    dr.async_get(hass)
+    device = er.async_get(hass).async_get(picked).device_id
+    entry_id = er.async_get(hass).async_get(picked).config_entry_id
+    er.async_get(hass).async_get_or_create(
+        "sensor", "v2c", "abc_ip_address",
+        suggested_object_id="v2c_trydan_charger_ip_address",
+        config_entry=hass.config_entries.async_get_entry(entry_id),
+        device_id=device, translation_key="ip_address",
+    )
+    hass.states.async_set("sensor.v2c_trydan_charger_ip_address", "unavailable")
+    assert v2c_host(hass, picked) == "192.168.68.121"
+    hass.states.async_set("sensor.v2c_trydan_charger_ip_address", "192.168.68.200")
+    assert v2c_host(hass, picked) == "192.168.68.200"
+    assert v2c_host(hass, "switch.not_registered") is None
+
+    # End to end: no address anywhere in the entry, the mode is still written.
+    aioclient_mock.get("http://192.168.68.200/RealTimeData", json={"DynamicPowerMode": 0})
+    aioclient_mock.get("http://192.168.68.200/write/DynamicPowerMode=2", text="OK")
+    hass.states.async_set("sensor.volvo_xc40_battery", "45")
+    hass.states.async_set(f"binary_sensor.{p}_connected", "on")
+    hass.states.async_set(f"switch.{p}_dynamic_intensity_modulation", "off")
+    hass.states.async_set(f"switch.{p}_pause_session", "off")
+    hass.states.async_set(f"number.{p}_intensity", "16", {"min": 6, "max": 32})
+    hass.states.async_set(f"number.{p}_min_intensity", "6", {"min": 6, "max": 32})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Volvo",
+        data={
+            "soc_entity": "sensor.volvo_xc40_battery",
+            "charger_entity": picked,
+            "charger_type": "v2c",
+            "plug_entity": f"binary_sensor.{p}_connected",
+            "dynamic_switch": f"switch.{p}_dynamic_intensity_modulation",
+            "pause_switch": f"switch.{p}_pause_session",
+            "intensity_number": f"number.{p}_intensity",
+            "min_intensity_number": f"number.{p}_min_intensity",
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    written = [str(url) for _, url, *_ in aioclient_mock.mock_calls if "/write/" in str(url)]
+    assert written == ["http://192.168.68.200/write/DynamicPowerMode=2"]

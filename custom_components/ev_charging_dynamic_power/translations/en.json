@@ -25,7 +25,6 @@
           "pause_switch": "Pause session switch",
           "intensity_number": "Intensity",
           "min_intensity_number": "Min intensity",
-          "v2c_host": "Charger IP address",
           "v2c_swap_pv_modes": "Swap the PV mode values",
           "current_number": "Charger current limit",
           "charger_switch": "Charger start/stop switch",
@@ -39,7 +38,6 @@
         "data_description": {
           "plug_entity": "Nothing is changed on the charger while no car is plugged in. Leave empty to always assume a car is connected.",
           "car_charging_switch": "Only for cars that need to be told to start (e.g. MG). Leave empty otherwise.",
-          "v2c_host": "Used to switch the charger between \"PV + minimum power\" and \"PV exclusive\". Leave empty to keep whichever mode is set in the V2C app.",
           "v2c_swap_pv_modes": "Turn on if \"PV + minimum power\" and \"PV exclusive\" come out reversed on your charger.",
           "charger_power_entity": "Shown on the dashboard card. Without it, a charger regulated by this integration is assumed to draw exactly the current it was given.",
           "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting.",
@@ -62,7 +60,6 @@
           "pause_switch": "Pause session switch",
           "intensity_number": "Intensity",
           "min_intensity_number": "Min intensity",
-          "v2c_host": "Charger IP address",
           "v2c_swap_pv_modes": "Swap the PV mode values",
           "current_number": "Charger current limit",
           "charger_switch": "Charger start/stop switch",
@@ -76,7 +73,6 @@
         "data_description": {
           "plug_entity": "Nothing is changed on the charger while no car is plugged in. Leave empty to always assume a car is connected.",
           "car_charging_switch": "Only for cars that need to be told to start (e.g. MG). Leave empty otherwise.",
-          "v2c_host": "Used to switch the charger between \"PV + minimum power\" and \"PV exclusive\". Leave empty to keep whichever mode is set in the V2C app.",
           "v2c_swap_pv_modes": "Turn on if \"PV + minimum power\" and \"PV exclusive\" come out reversed on your charger.",
           "charger_power_entity": "Shown on the dashboard card. Without it, a charger regulated by this integration is assumed to draw exactly the current it was given.",
           "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting.",

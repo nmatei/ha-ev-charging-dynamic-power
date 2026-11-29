@@ -19,6 +19,8 @@ CONF_MAX_CURRENT = "max_current"
 CONF_CHARGE_MODE_SELECT = "charge_mode_select"
 
 # V2C (native regulation)
+# No longer asked for: the address is found from the charger's entities.
+# Still read from entries created when it was a setting.
 CONF_V2C_HOST = "v2c_host"
 CONF_DYNAMIC_SWITCH = "dynamic_switch"
 CONF_PAUSE_SWITCH = "pause_switch"
@@ -65,8 +67,10 @@ SOC_HYSTERESIS = 1.0
 TICK_SECONDS = 10
 
 # V2C local API ``DynamicPowerMode`` values. V2C's own documentation disagrees
-# about 2 and 3; these follow the newer HTTP sheet and pytrydan. The
-# ``v2c_swap_pv_modes`` option swaps them.
+# about 2 and 3; these follow the newer HTTP sheet and pytrydan, and 2 was
+# confirmed on a Trydan with firmware 2.5.2 (charging at the minimum current
+# with no solar production). The ``v2c_swap_pv_modes`` option swaps them for
+# firmware that behaves the other way.
 V2C_MODE_PV_MIN = 2
 V2C_MODE_PV_ONLY = 3
 

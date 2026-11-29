@@ -41,7 +41,6 @@ from .const import (
     CONF_PHASES,
     CONF_PLUG_ENTITY,
     CONF_SOC_ENTITY,
-    CONF_V2C_HOST,
     CONF_V2C_SWAP_PV_MODES,
     DOMAIN,
     MAX_CURRENT,
@@ -79,7 +78,6 @@ def _entities_schema(charger_type: str, *, with_soc: bool) -> vol.Schema:
         fields[vol.Optional(CONF_CHARGER_POWER_ENTITY)] = _entity(
             "sensor", device_class="power"
         )
-        fields[vol.Optional(CONF_V2C_HOST)] = selector.TextSelector()
         fields[vol.Optional(CONF_V2C_SWAP_PV_MODES, default=False)] = (
             selector.BooleanSelector()
         )

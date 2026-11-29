@@ -36,7 +36,7 @@ That table is the plan you get after installing; change it from the dashboard ca
 
 The charger does its own solar regulation; the integration only tells it what to do. It uses the entities of the core `v2c` integration (dynamic intensity modulation, pause session, intensity, min intensity).
 
-Switching between "PV + minimum power" and "PV exclusive" is not available as an entity, so the integration writes it to the charger's local API (`http://<charger-ip>/write/DynamicPowerMode=…`). The charger's address is picked up from the `v2c` integration. If you leave the address empty, the charger stays in whichever PV mode is selected in the V2C app, and only the modulation switch and minimum intensity are changed.
+Switching between "PV + minimum power" and "PV exclusive" is not available as an entity ([home-assistant/core#176026](https://github.com/home-assistant/core/pull/176026) would add it), so the integration writes it to the charger's local API (`http://<charger-ip>/write/DynamicPowerMode=…`). You are not asked for the charger's address: it is read from the charger's "IP address" sensor, or from the `v2c` integration. This only happens while the active range is one of the two PV modes.
 
 The charger needs its own meter configured in the V2C app for its PV modes to work.
 
@@ -147,7 +147,7 @@ Each range ends at `to` and starts where the previous one ends; the last must en
 
 ## Before you rely on it
 
-1. **V2C: check the PV mode values.** V2C's own documentation disagrees on which number means "PV + minimum power" and which "PV exclusive". With the car in a PV + minimum range, open the V2C app and check the mode shown. If it shows the opposite one, open **Configure** and turn on "Swap the PV mode values".
+1. **V2C: check the PV modes behave as named.** V2C's own documentation disagrees on which number means "PV + minimum power" and which "PV exclusive". On a Trydan with firmware 2.5.2 the values used here were seen to work for PV + minimum (it charges at the minimum current with no sun). If on your charger a "PV + minimum power" range does not charge without sun, or a "PV exclusive" range does, open **Configure** and turn on "Swap the PV mode values". The value in use is the `DynamicPowerMode` field at `http://<charger-ip>/RealTimeData`.
 2. **Smart meter sign.** With solar producing and the car not charging, the grid sensor should be negative. If not, turn on "Invert the smart meter sign".
 3. Watch one full session across a range limit and confirm the charger does what the *Charging mode* sensor says.
 

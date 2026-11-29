@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from ..const import (
+    CONF_CHARGER_ENTITY,
     CONF_DYNAMIC_SWITCH,
     CONF_INTENSITY_NUMBER,
     CONF_MAX_CURRENT,
@@ -36,6 +37,7 @@ from ..const import (
     V2C_MODE_PV_MIN,
     V2C_MODE_PV_ONLY,
 )
+from ..discovery import v2c_host
 from ..plan import Segment
 from .base import ChargerAdapter
 
@@ -54,7 +56,6 @@ class V2CAdapter(ChargerAdapter):
 
     def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
         super().__init__(hass, config)
-        self._host: str | None = config.get(CONF_V2C_HOST) or None
         self._dynamic: str | None = config.get(CONF_DYNAMIC_SWITCH)
         self._pause: str | None = config.get(CONF_PAUSE_SWITCH)
         self._intensity: str | None = config.get(CONF_INTENSITY_NUMBER)
@@ -66,7 +67,19 @@ class V2CAdapter(ChargerAdapter):
 
     @property
     def charger_key(self) -> str:
-        return f"v2c:{self._host or self._dynamic or self._pause}"
+        return f"v2c:{self._dynamic or self._pause}"
+
+    @property
+    def _host(self) -> str | None:
+        """The charger's address, found from its entities; never asked for.
+
+        Looked up each time, so it follows the charger if its address
+        changes. Entries created when the address was a setting keep theirs
+        as a fallback.
+        """
+        return v2c_host(
+            self.hass, self.config.get(CONF_CHARGER_ENTITY)
+        ) or self.config.get(CONF_V2C_HOST)
 
     def _power_mode_value(self, mode: str) -> int:
         pv_min, pv_only = V2C_MODE_PV_MIN, V2C_MODE_PV_ONLY
@@ -117,7 +130,8 @@ class V2CAdapter(ChargerAdapter):
 
     async def _ensure_power_mode(self, wanted: int) -> None:
         """Make sure the charger's DynamicPowerMode is ``wanted``."""
-        if not self._host:
+        host = self._host
+        if not host:
             return
         now = time.monotonic()
         if (
@@ -132,7 +146,7 @@ class V2CAdapter(ChargerAdapter):
         try:
             # Reading the body releases the connection, so no context manager.
             resp = await session.get(
-                f"http://{self._host}/RealTimeData", timeout=HTTP_TIMEOUT
+                f"http://{host}/RealTimeData", timeout=HTTP_TIMEOUT
             )
             resp.raise_for_status()
             data = await resp.json(content_type=None)
@@ -140,7 +154,7 @@ class V2CAdapter(ChargerAdapter):
             if current != wanted:
                 _LOGGER.debug("V2C DynamicPowerMode %s -> %s", current, wanted)
                 resp = await session.get(
-                    f"http://{self._host}/write/DynamicPowerMode={wanted}",
+                    f"http://{host}/write/DynamicPowerMode={wanted}",
                     timeout=HTTP_TIMEOUT,
                 )
                 resp.raise_for_status()
@@ -151,7 +165,7 @@ class V2CAdapter(ChargerAdapter):
             self._failed_at = now
             self._confirmed_mode = None
             self._power_mode_error = f"V2C dynamic power mode not set: {err}"
-            _LOGGER.warning("%s (%s)", self._power_mode_error, self._host)
+            _LOGGER.warning("%s (%s)", self._power_mode_error, host)
             return
 
         self._failed_at = 0.0
