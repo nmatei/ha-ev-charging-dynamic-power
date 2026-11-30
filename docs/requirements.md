@@ -73,6 +73,12 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - la V2C nu vreau să stric puterea contractată: stația o ține în același câmp ca deviația, deci o dau eu în Configure și se pune înapoi la ieșirea din „PV exclusiv”; fără ea nu se scrie nimic în acel câmp
 - vreau să știu cine modulează intensitatea: la V2C stația (din contorul ei), la TOP AC integrarea (din smart meter)
 
+## card mai aerisit
+- profilul activ are deja bulina verde, deci textul „activ” de lângă nume dispare
+- explicația de la „Allowed from grid” nu mai e mereu vizibilă: stă în spatele unui „i” de lângă câmp
+- valorile din lista „Charge mode” sunt mai scurte (ex.: „1 phase”, „3 phase”)
+- explicația de sub „Active hours” dispare, e inutilă
+
 # TODO
 
 - de verificat acasă, pe stația V2C: câmpul ContractedPower din /RealTimeData (nume, unitate, valoare) pe „PV exclusiv” și pe alt mod, și semnul lui house_power ziua, cu export

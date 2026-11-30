@@ -101,6 +101,7 @@ class EvChargingPlanCard extends LitElement {
     _ask: { state: true },
     _name: { state: true },
     _info: { state: true },
+    _allowanceInfo: { state: true },
     _busy: { state: true },
     _error: { state: true },
   };
@@ -116,6 +117,8 @@ class EvChargingPlanCard extends LitElement {
   private _name = '';
   /** Whether the explanations under the bar are open. */
   private _info = false;
+  /** Whether the grid allowance explanation is open. */
+  private _allowanceInfo = false;
   private _busy = false;
   private _error = '';
   private _dragging: number | null = null;
@@ -633,9 +636,10 @@ class EvChargingPlanCard extends LitElement {
               title=${dirty && profile.id !== viewed.id ? t.save_first : profile.name}
               @click=${() => this._viewProfile(profile.id)}
             >
-              ${isActive ? html`<span class="live" title=${t.profile_active}></span>` : nothing}
+              ${isActive
+                ? html`<span class="live" role="img" aria-label=${t.profile_active} title=${t.profile_active}></span>`
+                : nothing}
               <span class="tab-name">${profile.name}</span>
-              ${isActive ? html`<span class="tab-note">${t.profile_active}</span>` : nothing}
             </button>`;
           })}
         </div>
@@ -879,7 +883,21 @@ class EvChargingPlanCard extends LitElement {
                 : nothing}
               ${showAllowance
                 ? html`<label class="field">
-                    <span class="label">${t.grid_allowance}</span>
+                    <span class="label"
+                      >${t.grid_allowance}<button
+                        type="button"
+                        class="hint-btn"
+                        aria-label=${t.info}
+                        title=${t.info}
+                        aria-expanded=${this._allowanceInfo}
+                        @click=${(e: Event) => {
+                          // Inside a label: keep the tap from focusing the input.
+                          e.preventDefault();
+                          this._allowanceInfo = !this._allowanceInfo;
+                        }}
+                      >
+                        <ha-icon icon="mdi:information-outline"></ha-icon></button
+                    ></span>
                     <input
                       type="number"
                       inputmode="numeric"
@@ -898,7 +916,7 @@ class EvChargingPlanCard extends LitElement {
         ${field === 'current'
           ? html`<span class="help">${fill(t.current_hint, { min: MIN_CURRENT, max: MAX_CURRENT })}</span>`
           : nothing}
-        ${showAllowance
+        ${showAllowance && this._allowanceInfo
           ? html`<span class="help">${fill(t.grid_allowance_hint, { max: MAX_GRID_ALLOWANCE })}</span>`
           : nothing}
 
@@ -997,7 +1015,6 @@ class EvChargingPlanCard extends LitElement {
         </label>
         ${custom ? html`${moment('start', t.hours_from)}${moment('end', t.hours_to)}` : nothing}
       </div>
-      ${choice !== 'all' ? html`<span class="help">${t.hours_help}</span>` : nothing}
     `;
   }
 
@@ -1109,7 +1126,7 @@ class EvChargingPlanCard extends LitElement {
       opacity: 0.85;
     }
     .segment:focus-visible, .chip:focus-visible, .btn:focus-visible,
-    .icon-btn:focus-visible, input:focus-visible {
+    .icon-btn:focus-visible, .hint-btn:focus-visible, input:focus-visible {
       outline: 2px solid var(--primary-color, #03a9f4);
       outline-offset: 2px;
     }
@@ -1321,6 +1338,19 @@ class EvChargingPlanCard extends LitElement {
       background: color-mix(in srgb, var(--mode) 22%, transparent);
     }
     .help { display: block; margin-top: 8px; font-size: 0.82em; color: var(--secondary-text-color); }
+    .hint-btn {
+      /* Padding for the tap target, taken back by the margin so the label keeps its height. */
+      margin: -8px -6px -8px 0;
+      padding: 8px 6px;
+      border: 0;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+      vertical-align: middle;
+      line-height: 0;
+    }
+    .hint-btn ha-icon { --mdc-icon-size: 16px; }
+    .hint-btn[aria-expanded='true'] { color: var(--primary-color); }
     .fields { display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 14px; }
     .field { display: block; }
     input, select {
@@ -1484,7 +1514,6 @@ class EvChargingPlanCard extends LitElement {
       outline-offset: 2px;
     }
     .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .tab-note { font-size: 0.85em; font-weight: 400; opacity: 0.8; }
     .live { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ev-pv-min); }
     .icon-btn.small { width: 32px; height: 32px; background: transparent; }
     .icon-btn.small ha-icon { --mdc-icon-size: 18px; }

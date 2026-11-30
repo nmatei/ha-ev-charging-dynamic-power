@@ -65,7 +65,6 @@ interface Strings {
   hours_custom: string;
   hours_from: string;
   hours_to: string;
-  hours_help: string;
   at_time: string;
   sunrise: string;
   sunset: string;
@@ -139,7 +138,7 @@ const en: Strings = {
   card_description: 'Choose how the car charges in each battery range.',
   charge_mode: 'Charge mode',
   charge_mode_keep: 'Leave as is',
-  charge_mode_option: { monophasic: 'Single-phase', threephasic: 'Three-phase', mixed: 'Mixed' },
+  charge_mode_option: { monophasic: '1 phase', threephasic: '3 phase', mixed: 'Mixed' },
   charger_power: 'Charger power now',
   from_solar: 'from solar',
   from_grid: 'partly or fully from the grid',
@@ -165,7 +164,6 @@ const en: Strings = {
   hours_custom: 'Only between',
   hours_from: 'Start',
   hours_to: 'Stop',
-  hours_help: 'Outside these hours the car does not charge in this range.',
   at_time: 'At a time',
   sunrise: 'Sunrise',
   sunset: 'Sunset',
@@ -240,7 +238,7 @@ const ro: Strings = {
   card_description: 'Alege cum se încarcă mașina în fiecare interval al bateriei.',
   charge_mode: 'Mod de încărcare',
   charge_mode_keep: 'Nu schimba',
-  charge_mode_option: { monophasic: 'Monofazat', threephasic: 'Trifazat', mixed: 'Mixt' },
+  charge_mode_option: { monophasic: '1 fază', threephasic: '3 faze', mixed: 'Mixt' },
   charger_power: 'Puterea stației acum',
   from_solar: 'din solar',
   from_grid: 'parțial sau total din rețea',
@@ -266,7 +264,6 @@ const ro: Strings = {
   hours_custom: 'Doar între',
   hours_from: 'Start',
   hours_to: 'Stop',
-  hours_help: 'În afara acestor ore mașina nu se încarcă în acest interval.',
   at_time: 'La o oră',
   sunrise: 'Răsărit',
   sunset: 'Apus',
