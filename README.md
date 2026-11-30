@@ -75,6 +75,8 @@ Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair'
 
 - Drag the limits between ranges (arrow keys also work; hold Shift for 1 % steps). A range cannot be made narrower than 5 %.
 - Tap a range to change its mode and current, split it, or delete it.
+- A **Fast charge** range shows what it can reach, for example "max 7.4kW": its own current, or the charger maximum, on the phases of its charge mode. When the number of phases is not known it shows the current instead ("max 32A").
+- The **i** under the bar explains the bar and the buttons next to it.
 - The badge next to the title shows what the charger is drawing right now. While it charges, the badge is green when the house is not importing from the grid and yellow when it is (at least partly charging from the grid).
 - If the charger has a charge mode selector (single / three phase on a V2C), each range can set it; "Leave as is" keeps whatever the charger is on.
 - **Active hours** limits a range to part of the day: "All day", or "Only between" a start and a stop, each "At a time", "Sunrise" or "Sunset". "Sunrise – Sunset" in the same list sets both ends in one tap. A range with hours shows a small clock; while it is the active range but outside its hours, the card says when it starts ("Scheduled at 07:30").
@@ -85,7 +87,7 @@ Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair'
 A profile is a complete plan with a name, for example an everyday "Safe & Eco" and a "Fast to 100" for the night before a trip. The tabs at the top of the card show them:
 
 - Tap a tab to view and edit that profile. Editing a profile does not activate it.
-- **+** adds a profile (a copy of the active plan to start from); the pencil renames and the bin deletes the one you are viewing.
+- Under the bar, on the left: the pencil renames and the bin deletes the profile you are viewing; **+** adds one (a copy of the active plan to start from).
 - **Activate** asks for how long: until you change it, or 1, 2, 4, 8, 12 or 24 hours. After a timed activation the previous profile comes back by itself. The end time is saved, so it survives a Home Assistant restart; if the time ran out while Home Assistant was off, the previous profile is restored at startup.
 - While a timed profile is running, the card shows when it ends and offers **Keep it active** to cancel the return.
 

@@ -241,3 +241,13 @@ async def test_unplugged_charger_is_left_alone(hass: HomeAssistant, calls: Calls
     await rig.step(house=-5000)
     assert hass.states.get("sensor.car_charging_mode").state == "unplugged"
     assert calls.log == []
+
+
+async def test_adapter_reports_what_a_fast_charge_can_reach(
+    hass: HomeAssistant, calls: Calls
+) -> None:
+    rig = await make_rig(hass, 20, {**CONFIG, "phases": 3}, limit_max=16)
+    adapter = rig.controller.adapter
+    assert (adapter.max_current, adapter.phases) == (16, 3)
+    rig.controller.config["max_current"] = 10
+    assert adapter.max_current == 10

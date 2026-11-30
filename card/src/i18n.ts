@@ -7,8 +7,12 @@ interface Strings {
   mode_tiny: Record<Mode, string>;
   mode_help: Record<Mode, string>;
   status: Record<string, string>;
-  hint: string;
-  segments: string;
+  info: string;
+  info_drag: string;
+  info_ranges: string;
+  info_rename: string;
+  info_delete: string;
+  info_add: string;
   battery: string;
   mode_label: string;
   min_current: string;
@@ -99,8 +103,13 @@ const en: Strings = {
     off: 'The car does not charge in this battery range.',
   },
   status: { disabled: 'Disabled', unplugged: 'Unplugged', waiting: 'Waiting for data' },
-  hint: 'Drag the limits · tap a range to edit',
-  segments: '{n} of {max} ranges',
+  info: 'How it works',
+  info_drag: 'Drag the numbered handles under the bar to move a limit. Tap a range to change how the car charges in it.',
+  info_ranges:
+    '{n} of {max} ranges in use, each at least {min} % wide. Tap a range, then “Split” to add one or “Delete range” to remove it.',
+  info_rename: 'Rename this profile.',
+  info_delete: 'Delete this profile.',
+  info_add: 'Add a profile, up to {max}.',
   battery: 'Battery',
   mode_label: 'Mode',
   min_current: 'Minimum current (A)',
@@ -192,8 +201,13 @@ const ro: Strings = {
     off: 'Mașina nu se încarcă în acest interval al bateriei.',
   },
   status: { disabled: 'Dezactivat', unplugged: 'Neconectată', waiting: 'Se așteaptă date' },
-  hint: 'Trage limitele · atinge un interval pentru a-l edita',
-  segments: '{n} din {max} intervale',
+  info: 'Cum funcționează',
+  info_drag: 'Trage mânerele cu numere de sub bară ca să muți o limită. Atinge un interval ca să schimbi cum se încarcă mașina în el.',
+  info_ranges:
+    '{n} din {max} intervale folosite, fiecare de cel puțin {min} %. Atinge un interval, apoi „Împarte” ca să adaugi unul sau „Șterge intervalul” ca să-l elimini.',
+  info_rename: 'Redenumește acest profil.',
+  info_delete: 'Șterge acest profil.',
+  info_add: 'Adaugă un profil, cel mult {max}.',
   battery: 'Baterie',
   mode_label: 'Mod',
   min_current: 'Curent minim (A)',

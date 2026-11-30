@@ -93,6 +93,14 @@ class CalculatedAdapter(ChargerAdapter):
             high = min(high, float(configured))
         return low, max(low, high)
 
+    @property
+    def max_current(self) -> float | None:
+        return self._limits()[1]
+
+    @property
+    def phases(self) -> int | None:
+        return self._phases
+
     def _charger_watts(self) -> float:
         """Power the charger is drawing right now."""
         measured = power_watts(self.hass, self._charger_power)

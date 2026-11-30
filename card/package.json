@@ -1,6 +1,6 @@
 {
   "name": "ev-charging-plan-card",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "Dashboard card for the EV Charging Dynamic Power Home Assistant integration",

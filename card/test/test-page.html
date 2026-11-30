@@ -219,6 +219,8 @@
                 charger_power_entity: POWER,
                 power_source: params.get('source'),
                 charge_mode_options: params.has('nomodes') ? [] : ['mixed', 'monophasic', 'threephasic'],
+                max_current: params.has('nomax') ? undefined : Number(params.get('max') ?? 32),
+                phases: params.has('phases') ? Number(params.get('phases')) || null : 1,
               },
             },
           },

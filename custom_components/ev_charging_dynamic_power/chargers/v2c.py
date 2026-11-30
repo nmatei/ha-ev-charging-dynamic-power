@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from ..const import (
+    CONF_CHARGE_MODE_SELECT,
     CONF_CHARGER_ENTITY,
     CONF_DYNAMIC_SWITCH,
     CONF_INTENSITY_NUMBER,
@@ -51,6 +52,9 @@ HTTP_TIMEOUT = aiohttp.ClientTimeout(total=10)
 MODE_RECHECK_SECONDS = 300
 # Do not hammer an unreachable charger.
 MODE_RETRY_SECONDS = 60
+# Options of the charge-mode select that say how many phases are in use;
+# "mixed" lets the charger choose, so it is left out.
+CHARGE_MODE_PHASES = {"monophasic": 1, "threephasic": 3}
 
 
 class V2CAdapter(ChargerAdapter):
@@ -122,6 +126,16 @@ class V2CAdapter(ChargerAdapter):
         if configured:
             high = min(high, float(configured))
         return max(low, high)
+
+    @property
+    def max_current(self) -> float | None:
+        return self._max_current()
+
+    @property
+    def phases(self) -> int | None:
+        entity_id = self.config.get(CONF_CHARGE_MODE_SELECT)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        return CHARGE_MODE_PHASES.get(state.state) if state else None
 
     async def async_apply(self, segment: Segment) -> None:
         mode = segment.mode

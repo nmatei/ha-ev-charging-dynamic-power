@@ -277,3 +277,32 @@ async def test_power_source_tells_solar_from_grid_charging(
     controller.config["invert_grid"] = True
     assert await source(1.2, "kW", 900) == "solar"
     assert await source(1.2, "kW", -900) == "grid"
+
+
+async def test_sensor_reports_what_a_fast_charge_can_reach(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2)
+    charger_states(hass, 45)
+    select = "select.evse_charge_mode"
+    hass.states.async_set(select, "monophasic")
+    await setup_entry(hass, {**CONFIG, "charge_mode_select": select})
+    controller = next(iter(hass.data[DOMAIN].values()))
+
+    async def reach() -> tuple:
+        await controller.async_evaluate()
+        attrs = hass.states.get("sensor.car_charging_mode").attributes
+        return attrs["max_current"], attrs["phases"]
+
+    assert await reach() == (32, 1)
+    hass.states.async_set(select, "threephasic")
+    assert await reach() == (32, 3)
+    # "mixed" leaves the choice to the charger: the phases are not known.
+    hass.states.async_set(select, "mixed")
+    assert await reach() == (32, None)
+    # The owner's own maximum caps the charger's.
+    controller.config["max_current"] = 16
+    assert await reach() == (16, None)
+    # No charge-mode select at all.
+    controller.config["charge_mode_select"] = None
+    assert await reach() == (16, None)

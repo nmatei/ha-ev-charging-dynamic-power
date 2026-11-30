@@ -124,6 +124,9 @@ class ChargingModeSensor(ControllerEntity, SensorEntity):
             "charger_power_entity": controller.config.get(CONF_CHARGER_POWER_ENTITY),
             "power_source": controller.power_source,
             "charge_mode_options": self._charge_mode_options(),
+            # What a fast charge can reach, for the card's "max n kW".
+            "max_current": controller.adapter.max_current,
+            "phases": controller.adapter.phases,
         }
         if index is not None:
             attrs["segment_from"] = segment_start(controller.plan, index)

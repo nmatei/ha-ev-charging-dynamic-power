@@ -46,6 +46,9 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - textul din intervale este pe două rânduri: „PV +” și dedesubt „min 6A” (fără spațiu între număr și A); pe un interval îngust se afișează scurt „PV” și „6A”, astfel încât textul să fie vizibil din prima
 - eticheta „PV + minimum power” se scurtează la „PV + min power”
 - textul din badge-ul cu puterea stației își schimbă culoarea când stația consumă curent: verde dacă încarcă doar din PV (var(--state-sensor-battery-high-color)), galben dacă încarcă și din rețea (var(--state-active-color))
+- intervalul „Fast charge” arată și cât e maximul, la fel cum „PV + min” arată minimul: „max n kW” (de exemplu 7 kW, sau 11 kW pe trifazat), ori ce a setat utilizatorul
+- butoanele de editare, ștergere și adăugare stau jos în stânga, sub bară, în locul textului despre drag/drop
+- textul „4 of 10 ranges” dispare; în locul lui este un „i” care dă mai multe detalii: cum se face drag/drop, câte intervale sunt posibile și ce fac iconițele de editare / ștergere / adăugare
 
 ## profile
 - pot avea mai multe profile de încărcare și pot comuta între ele (de exemplu un profil „Safe & Eco” și unul pentru încărcare rapidă până la 100%), fără să rescriu intervalele profilului anterior

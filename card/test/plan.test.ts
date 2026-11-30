@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   canSplit,
   deleteSegment,
+  fastLimit,
   moveBoundary,
   samePlan,
   setChargeMode,
@@ -163,4 +164,20 @@ test('hours belong only to modes that charge under our control', () => {
   assert.deepEqual(setMode(p, 1, 'schedule')[1], { to: 60, mode: 'schedule' });
   const off = plan();
   assert.equal(setHours(off, 4, { start: '07:00', end: '21:00' }), off);
+});
+
+test('a fast range reports the current and power it can reach', () => {
+  const fast: Segment = { to: 30, mode: 'fast' };
+  assert.deepEqual(fastLimit(fast, 32, 1), { amps: 32, kw: 7.36 });
+  assert.deepEqual(fastLimit(fast, 16, 3), { amps: 16, kw: 11.04 });
+  // The range's own current wins, but never above the charger maximum.
+  assert.deepEqual(fastLimit({ ...fast, current: 10 }, 32, 1), { amps: 10, kw: 2.3 });
+  assert.deepEqual(fastLimit({ ...fast, current: 32 }, 16, 1), { amps: 16, kw: 3.68 });
+  // The range's charge mode decides the phases, whatever the charger is on now.
+  assert.deepEqual(fastLimit({ ...fast, charge_mode: 'threephasic' }, 16, 1), { amps: 16, kw: 11.04 });
+  assert.deepEqual(fastLimit({ ...fast, charge_mode: 'mixed' }, 16, 1), { amps: 16, kw: null });
+  // Phases unknown: only the current. Nothing known: nothing to show.
+  assert.deepEqual(fastLimit(fast, 32, null), { amps: 32, kw: null });
+  assert.equal(fastLimit(fast, undefined, undefined), null);
+  assert.deepEqual(fastLimit({ ...fast, current: 10 }, undefined, 1), { amps: 10, kw: 2.3 });
 });

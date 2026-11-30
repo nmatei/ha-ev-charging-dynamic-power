@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "ev_charging_dynamic_power"
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 
 PLATFORMS = ["select", "sensor", "switch"]
 

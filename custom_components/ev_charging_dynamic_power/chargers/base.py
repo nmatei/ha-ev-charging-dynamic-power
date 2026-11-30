@@ -74,6 +74,16 @@ class ChargerAdapter(ABC):
         """Make the charger behave as the segment asks."""
 
     @property
+    def max_current(self) -> float | None:
+        """Current a fast charge runs at, for the card. None when unknown."""
+        return None
+
+    @property
+    def phases(self) -> int | None:
+        """Phases the charger charges on right now. None when unknown."""
+        return None
+
+    @property
     def _owned_entities(self) -> list[str]:
         """Charger entities this adapter writes: what a snapshot records."""
         entity_id = self.config.get(CONF_CHARGE_MODE_SELECT)

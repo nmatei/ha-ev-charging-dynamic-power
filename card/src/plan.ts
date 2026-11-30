@@ -30,6 +30,27 @@ export const MIN_WIDTH = 5;
 export const MIN_CURRENT = 6;
 export const MAX_CURRENT = 32;
 
+export const VOLTAGE = 230;
+/** Charge-mode options that fix the number of phases; "mixed" leaves it to the charger. */
+const CHARGE_MODE_PHASES: Record<string, number> = { monophasic: 1, threephasic: 3 };
+
+/**
+ * What a fast range charges at: the range's own current, or the charger's
+ * maximum. `kw` is null when the number of phases is not known, and the whole
+ * result is null when neither current is.
+ */
+export function fastLimit(
+  segment: Segment,
+  maxCurrent: number | null | undefined,
+  phases: number | null | undefined,
+): { amps: number; kw: number | null } | null {
+  const max = maxCurrent || null;
+  const amps = segment.current != null ? Math.min(segment.current, max ?? segment.current) : max;
+  if (amps == null) return null;
+  const count = segment.charge_mode ? CHARGE_MODE_PHASES[segment.charge_mode] : phases;
+  return { amps, kw: count ? (amps * VOLTAGE * count) / 1000 : null };
+}
+
 export const clonePlan = (plan: Segment[]): Segment[] => plan.map((s) => ({ ...s }));
 
 export const segmentFrom = (plan: Segment[], index: number): number =>
