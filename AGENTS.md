@@ -50,7 +50,7 @@ The integration owns no devices. It reads and commands entities of other integra
 |---|---|---|---|
 | Car battery sensor (core `volvo`, HACS `mg_saic`, or any) | battery level, plug state; MG also a start-charging switch | `controller.py` | keeps the current mode, changes nothing |
 | Core `v2c` integration entities | dynamic modulation, pause, intensity, min intensity, charge mode select | `chargers/v2c.py` | command fails, reported in `last_error`, retried next tick |
-| V2C charger local HTTP API (`/RealTimeData`, `/write/DynamicPowerMode=N`) | switching PV + minimum / PV exclusive, which the `v2c` integration does not expose (open draft: home-assistant/core#176026) | `chargers/v2c.py`; address from `discovery.v2c_host` | warning + `last_error`; entity commands still go out |
+| V2C charger local HTTP API (`/RealTimeData`, `/write/DynamicPowerMode=N`, `/write/ContractedPower=N`) | switching PV + minimum / PV exclusive and the PV exclusive deviation, which the `v2c` integration does not expose (open draft: home-assistant/core#176026) | `chargers/v2c.py`; address from `discovery.v2c_host` | warning + `last_error`; entity commands still go out |
 | Core `shelly` entities (TOP AC charger, energy meters) | current limit, start/stop, grid power | `chargers/calculated.py` | PV exclusive stops; PV + minimum falls back to the minimum |
 
 Upstream: the card (through the *Charging mode* sensor's attributes and the integration's actions) and any automation the owner writes against the actions in `services.yaml`. Attribute names and action fields are that contract.
@@ -76,6 +76,7 @@ Upstream: the card (through the *Charging mode* sensor's attributes and the inte
 - A timed profile stores its end time (`revert.at`), not a duration, so a restart neither extends nor loses it.
 - Everything an adapter writes on the charger is listed in its `_owned_entities`, so the snapshot taken on enabling can put it back on disabling. An adapter that starts writing a new entity adds it there.
 - A segment outside its hours is turned into `off` by the controller before it reaches the adapter; adapters never look at the clock.
+- V2C `ContractedPower` is the deviation in PV exclusive and the contracted power in every other mode. It is written only when the owner entered the contracted power (`CONF_CONTRACTED_POWER`), deviation before mode when entering PV exclusive, mode before contracted power when leaving, so the charger never reads one as the other (`_settings` in `chargers/v2c.py`).
 - The version is the same in `manifest.json`, `const.py` (`VERSION`), `card/package.json` and `card/package-lock.json`.
 
 ## Repository etiquette
@@ -96,6 +97,7 @@ Observed from history; nothing enforces it.
 - **Custom integrations read `translations/en.json`**, there is no `strings.json`.
 - **Checking the card visually.** Serve the repo root (`python3 -m http.server`) and open `card/test/test-page.html`. URL parameters put the card in a state for a headless screenshot: `select=N`, `mode=X`, `tab=N`, `click=<selector>`, `hit=N`, `timed`, `narrow`, `labels`, `width=330`, `theme=light`, `lang=ro`, `soc=N`, `power=N`. Its `ha-icon` and `ha-card` are stand-ins, so icons there are not the real ones.
 - **"max n kW" on a fast range is an estimate**: current × 230 V × phases, from the sensor's `max_current` and `phases` attributes (`fastLimit` in `plan.ts`). A range's own `charge_mode` overrides `phases`; unknown phases show amps.
+- **Who regulates on a V2C depends on the range.** PV exclusive and PV + minimum without a grid allowance: the charger. PV + minimum with one: we do (dynamic modulation off, intensity written), through `SurplusMeter` in `chargers/regulator.py`, shared with the calculated adapter. The `ContractedPower` meaning comes from home-assistant/core#176026 and is not confirmed on the owner's charger yet.
 - **What a range shows depends on its width in pixels** (CSS container queries on `.segment`), not on its share of the bar. Check narrow ranges at phone width too.
 - **The owner's live Home Assistant may be reachable through an MCP server.** Read from it freely; changing anything there (calling actions, reloading entries) needs the owner's say-so first — it controls a real charger.
 
@@ -103,6 +105,7 @@ Observed from history; nothing enforces it.
 - **Plan** — ordered segments covering 0–100 % battery. A segment is defined by where it ends (`to`); it starts where the previous one ends.
 - **Segment / range** — "segment" in code, "range" in the card's text.
 - **Mode** — `fast`, `grid_pv` (fixed current), `pv_min` (solar surplus, never under a minimum current), `pv_only` (solar surplus only), `schedule` (the charger follows the schedule from its own app; only adapters with `supports_schedule`), `off`.
+- **Grid allowance** — optional `grid_allowance` on a PV segment, in watts: what the regulation may take from the grid; negative, what it must leave as export. `grid_allowance_modes` on the sensor lists the modes the charger honours it in.
 - **Hours** — optional `start` / `end` on a segment (`"HH:MM"`, `sunrise`, `sunset`). Outside them the segment is applied as `off`; `outside_hours` on the sensor says so.
 - **Disabled** — not a stored profile but selectable like one (`DISABLED_PROFILE_ID`): the integration lets go of the charger. It is the same thing as `enabled = False` and the "Follow charging plan" switch.
 - **Snapshot** — the charger's settings recorded when an instance takes control, restored when it is disabled.

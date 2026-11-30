@@ -251,3 +251,67 @@ async def test_adapter_reports_what_a_fast_charge_can_reach(
     assert (adapter.max_current, adapter.phases) == (16, 3)
     rig.controller.config["max_current"] = 10
     assert adapter.max_current == 10
+
+
+async def set_plan(hass: HomeAssistant, plan: list[dict]) -> None:
+    await hass.services.async_call(
+        DOMAIN,
+        "set_plan",
+        {"entity_id": "sensor.car_charging_mode", "plan": plan},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+
+async def test_grid_allowance_takes_the_next_amp_before_the_surplus_covers_it(
+    hass: HomeAssistant, calls: Calls
+):
+    rig = await make_rig(hass, 45)
+    # 1.5 kW of surplus is 6.5 A: 6 A, and 120 W goes to the grid.
+    await set_plan(hass, [{"to": 100, "mode": "pv_min", "min_current": 6}])
+    for _ in range(6):
+        await rig.step(house=-1500)
+    assert rig.amps == 6
+    # Allowed 150 W from the grid: 7 A, importing 110 W instead.
+    await set_plan(
+        hass,
+        [{"to": 100, "mode": "pv_min", "min_current": 6, "grid_allowance": 150}],
+    )
+    for _ in range(6):
+        await rig.step(house=-1500)
+    assert rig.amps == 7
+    assert float(hass.states.get(GRID).state) == 110
+
+
+async def test_negative_grid_allowance_keeps_that_much_as_export(
+    hass: HomeAssistant, calls: Calls
+):
+    rig = await make_rig(hass, 45)
+    await set_plan(
+        hass,
+        [{"to": 100, "mode": "pv_min", "min_current": 6, "grid_allowance": -300}],
+    )
+    # 3 kW of surplus would be 13 A; keeping 300 W back leaves 11 A.
+    for _ in range(6):
+        await rig.step(house=-3000)
+    assert rig.amps == 11
+    assert float(hass.states.get(GRID).state) <= -300
+
+
+async def test_grid_allowance_lowers_what_pv_exclusive_needs_to_start(
+    hass: HomeAssistant, calls: Calls
+):
+    rig = await make_rig(hass, 85)
+    # 1.3 kW is under the 6 A minimum (1380 W): never starts.
+    await set_plan(hass, [{"to": 100, "mode": "pv_only"}])
+    for _ in range(12):
+        await rig.step(house=-1300)
+    assert not rig.charging
+    await set_plan(hass, [{"to": 100, "mode": "pv_only", "grid_allowance": 100}])
+    for _ in range(8):
+        await rig.step(house=-1300)
+    assert rig.charging and rig.amps == 6
+    modes = hass.states.get("sensor.car_charging_mode").attributes[
+        "grid_allowance_modes"
+    ]
+    assert modes == ["pv_min", "pv_only"]

@@ -2,6 +2,7 @@ import { LitElement, html, css, nothing, type PropertyValues, type TemplateResul
 import { fill, strings } from './i18n';
 import {
   MAX_CURRENT,
+  MAX_GRID_ALLOWANCE,
   MAX_SEGMENTS,
   MIN_CURRENT,
   MIN_WIDTH,
@@ -18,6 +19,7 @@ import {
   setChargeMode,
   setCurrent,
   setHours,
+  setGridAllowance,
   setMode,
   splitSegment,
   type Mode,
@@ -481,6 +483,8 @@ class EvChargingPlanCard extends LitElement {
                 style="left:${from}%;width:${width}%"
                 title="${from}% – ${segment.to}% · ${t.mode[segment.mode]}${this._fastLabel(segment)
                   ? ` · max ${this._fastLabel(segment)}`
+                  : ''}${segment.grid_allowance
+                  ? ` · ${segment.grid_allowance > 0 ? '+' : '−'}${Math.abs(segment.grid_allowance)}W`
                   : ''}${segment.start && segment.end
                   ? ` · ${this._hoursLabel(segment)}`
                   : ''}"
@@ -786,6 +790,11 @@ class EvChargingPlanCard extends LitElement {
     return [size === 'wide' ? t.mode_short[segment.mode] : t.mode_tiny[segment.mode], ...current];
   }
 
+  /** Modes in which the charger honours a range's grid allowance. */
+  private get _allowanceModes(): string[] {
+    return (this._entity?.attributes?.grid_allowance_modes as string[] | undefined) ?? [];
+  }
+
   private _renderPanel(plan: Segment[], index: number): TemplateResult {
     const t = this._t;
     const segment = plan[index];
@@ -793,6 +802,9 @@ class EvChargingPlanCard extends LitElement {
     const field = currentField(segment.mode);
     const chargeModes = (this._entity?.attributes?.charge_mode_options as string[] | undefined) ?? [];
     const showChargeMode = chargeModes.length > 0 && segment.mode !== 'off';
+    // Also shown for a saved value the charger cannot honour, so it can be cleared.
+    const showAllowance =
+      this._allowanceModes.includes(segment.mode) || segment.grid_allowance != null;
     // Keep showing a saved value the charger no longer lists, so it is not lost silently.
     const options =
       segment.charge_mode && !chargeModes.includes(segment.charge_mode)
@@ -823,7 +835,7 @@ class EvChargingPlanCard extends LitElement {
               data-mode=${mode}
               role="radio"
               aria-checked=${segment.mode === mode}
-              @click=${() => this._edit(setMode(plan, index, mode))}
+              @click=${() => this._edit(setMode(plan, index, mode, this._allowanceModes))}
             >
               <span class="dot"></span>${t.mode[mode]}
             </button>`,
@@ -831,7 +843,7 @@ class EvChargingPlanCard extends LitElement {
         </div>
         <div class="help">${t.mode_help[segment.mode]}</div>
 
-        ${showChargeMode || field
+        ${showChargeMode || field || showAllowance
           ? html`<div class="fields">
               ${showChargeMode
                 ? html`<label class="field">
@@ -865,10 +877,29 @@ class EvChargingPlanCard extends LitElement {
                     />
                   </label>`
                 : nothing}
+              ${showAllowance
+                ? html`<label class="field">
+                    <span class="label">${t.grid_allowance}</span>
+                    <input
+                      type="number"
+                      inputmode="numeric"
+                      min=${-MAX_GRID_ALLOWANCE}
+                      max=${MAX_GRID_ALLOWANCE}
+                      step="10"
+                      placeholder="0"
+                      .value=${segment.grid_allowance ? String(segment.grid_allowance) : ''}
+                      @change=${(e: Event) =>
+                        this._edit(setGridAllowance(plan, index, (e.target as HTMLInputElement).value))}
+                    />
+                  </label>`
+                : nothing}
             </div>`
           : nothing}
         ${field === 'current'
           ? html`<span class="help">${fill(t.current_hint, { min: MIN_CURRENT, max: MAX_CURRENT })}</span>`
+          : nothing}
+        ${showAllowance
+          ? html`<span class="help">${fill(t.grid_allowance_hint, { max: MAX_GRID_ALLOWANCE })}</span>`
           : nothing}
 
         ${hasHours(segment.mode) ? this._renderHours(plan, index) : nothing}

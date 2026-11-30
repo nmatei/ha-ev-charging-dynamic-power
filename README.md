@@ -27,6 +27,8 @@ That table is the plan you get after installing; change it from the dashboard ca
 | **Charger schedule** | The charger follows the schedule set up in its own app; the integration only hands control back to it. Offered for chargers that have one (V2C). |
 | **No charging** | The charger is paused / stopped. |
 
+The two PV modes can be given an amount **allowed from the grid**, in watts (−1000 to 1000). The current only goes up in whole amps (230 W on one phase), so without it up to one amp of solar is exported while the surplus grows. A positive amount lets the charger take that much from the grid to use it; a negative one always leaves that much as export. It applies all the time, not only when rounding: with 150 W the car may hold a steady 150 W of import.
+
 Every mode except the last two can also be limited to **hours of the day**: a start and a stop, each a clock time, sunrise or sunset. Outside those hours the car does not charge in that range. A window may run past midnight (22:00 to 06:00).
 
 ## What is supported
@@ -44,6 +46,11 @@ The charger does its own solar regulation; the integration only tells it what to
 Switching between "PV + min power" and "PV exclusive" is not available as an entity ([home-assistant/core#176026](https://github.com/home-assistant/core/pull/176026) would add it), so the integration writes it to the charger's local API (`http://<charger-ip>/write/DynamicPowerMode=…`). You are not asked for the charger's address: it is read from the charger's "IP address" sensor, or from the `v2c` integration. This only happens while the active range is one of the two PV modes.
 
 The charger needs its own meter configured in the V2C app for its PV modes to work.
+
+The amount allowed from the grid works differently in the two PV modes:
+
+- **PV exclusive**: it is the charger's own "power deviation", and the charger keeps regulating. The charger stores it in the same setting (`ContractedPower`) as your contracted power, so it is only offered once you enter **Contracted power** under **Configure**. While a PV exclusive range is active the integration writes the amount there (0 when the range has none); in every other mode it writes your contracted power back. Without that setting nothing is written.
+- **PV + min power**: the charger has no such setting. A range with an amount is regulated by the integration instead, as for the chargers below: it turns the charger's dynamic modulation off and sets the intensity from the grid power sensor (the charger's "house power" by default). A range without an amount is left to the charger, as before.
 
 ### Shelly TOP AC and other chargers
 
@@ -80,6 +87,7 @@ Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair'
 - A **Fast charge** range shows what it can reach, for example "max 7.4kW": its own current, or the charger maximum, on the phases of its charge mode. When the number of phases is not known it shows the current instead ("max 32A").
 - The **i** under the bar explains the bar and the buttons next to it.
 - The badge next to the title shows what the charger is drawing right now. While it charges, the badge is green when the house is not importing from the grid and yellow when it is (at least partly charging from the grid).
+- A **PV + min power** or **PV exclusive** range has **Allowed from grid (W)**; see [Charging modes](#charging-modes). The field is hidden where the charger cannot honour it.
 - If the charger has a charge mode selector (single / three phase on a V2C), each range can set it; "Leave as is" keeps whatever the charger is on.
 - **Active hours** limits a range to part of the day: "All day", or "Only between" a start and a stop, each "At a time", "Sunrise" or "Sunset". "Sunrise – Sunset" in the same list sets both ends in one tap. A range with hours shows a small clock; while it is the active range but outside its hours, the card says when it starts ("Scheduled at 07:30").
 - **Save** applies the plan immediately.
@@ -157,7 +165,7 @@ data:
     - { to: 100, mode: "off" }
 ```
 
-Each range ends at `to` and starts where the previous one ends; the last must end at 100. Modes: `fast`, `grid_pv`, `pv_min`, `pv_only`, `off`. Optional `current` (fast, grid_pv) and `min_current` (pv_min) are in amps, 6–32. Optional `charge_mode` is one of the options of the charger's charge mode selector. Optional `start` and `end` (both or neither) limit the range to hours of the day: `"07:30"`, `sunrise` or `sunset`.
+Each range ends at `to` and starts where the previous one ends; the last must end at 100. Modes: `fast`, `grid_pv`, `pv_min`, `pv_only`, `off`. Optional `current` (fast, grid_pv) and `min_current` (pv_min) are in amps, 6–32. Optional `charge_mode` is one of the options of the charger's charge mode selector. Optional `grid_allowance` (pv_min, pv_only) is in watts, −1000 to 1000. Optional `start` and `end` (both or neither) limit the range to hours of the day: `"07:30"`, `sunrise` or `sunset`.
 
 ## Behaviour worth knowing
 
@@ -171,7 +179,8 @@ Each range ends at `to` and starts where the previous one ends; the last must en
 
 1. **V2C: check the PV modes behave as named.** V2C's own documentation disagrees on which number means "PV + min power" and which "PV exclusive". On a Trydan with firmware 2.5.2 the values used here were seen to work for PV + minimum (it charges at the minimum current with no sun). If on your charger a "PV + min power" range does not charge without sun, or a "PV exclusive" range does, open **Configure** and turn on "Swap the PV mode values". The value in use is the `DynamicPowerMode` field at `http://<charger-ip>/RealTimeData`.
 2. **Smart meter sign.** With solar producing and the car not charging, the grid sensor should be negative. If not, turn on "Invert the smart meter sign".
-3. Watch one full session across a range limit and confirm the charger does what the *Charging mode* sensor says.
+3. **V2C: contracted power.** If you entered it, check after a PV exclusive range has ended that `ContractedPower` at `http://<charger-ip>/RealTimeData` is your contracted power again, and that during the range it was the amount you allowed. This has not been confirmed on a real charger yet.
+4. Watch one full session across a range limit and confirm the charger does what the *Charging mode* sensor says.
 
 ## Development
 

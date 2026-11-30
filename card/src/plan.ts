@@ -18,6 +18,11 @@ export interface Segment {
    */
   start?: string;
   end?: string;
+  /**
+   * PV modes: watts the regulation may take from the grid; negative keeps
+   * that much as export. Absent means 0.
+   */
+  grid_allowance?: number;
 }
 
 export const MODES: Mode[] = ['fast', 'grid_pv', 'pv_min', 'pv_only', 'schedule', 'off'];
@@ -29,6 +34,11 @@ export const MAX_SEGMENTS = 10;
 export const MIN_WIDTH = 5;
 export const MIN_CURRENT = 6;
 export const MAX_CURRENT = 32;
+
+/** Most a PV range may be allowed from the grid (or, negative, told to export), in watts. */
+export const MAX_GRID_ALLOWANCE = 1000;
+/** Modes that follow the solar surplus, the only ones a grid allowance means something in. */
+const PV_MODES: Mode[] = ['pv_min', 'pv_only'];
 
 export const VOLTAGE = 230;
 /** Charge-mode options that fix the number of phases; "mixed" leaves it to the charger. */
@@ -68,6 +78,7 @@ function normalise(s: Segment): Segment {
     out.start = s.start;
     out.end = s.end;
   }
+  if (s.grid_allowance) out.grid_allowance = s.grid_allowance;
   return out;
 }
 
@@ -114,8 +125,17 @@ export function deleteSegment(plan: Segment[], index: number): Segment[] {
   return next;
 }
 
-/** Change the mode, keeping only the current setting that mode uses. */
-export function setMode(plan: Segment[], index: number, mode: Mode): Segment[] {
+/**
+ * Change the mode, keeping only the settings that mode uses. `allowanceModes`
+ * are the modes the charger honours a grid allowance in (all PV modes when
+ * not given).
+ */
+export function setMode(
+  plan: Segment[],
+  index: number,
+  mode: Mode,
+  allowanceModes: readonly string[] = PV_MODES,
+): Segment[] {
   const next = clonePlan(plan);
   const old = next[index];
   const segment: Segment = { to: old.to, mode };
@@ -127,6 +147,9 @@ export function setMode(plan: Segment[], index: number, mode: Mode): Segment[] {
   if (hasHours(mode) && old.start && old.end) {
     segment.start = old.start;
     segment.end = old.end;
+  }
+  if (old.grid_allowance && PV_MODES.includes(mode) && allowanceModes.includes(mode)) {
+    segment.grid_allowance = old.grid_allowance;
   }
   next[index] = segment;
   return next;
@@ -152,6 +175,16 @@ export function setCurrent(plan: Segment[], index: number, raw: string): Segment
   } else {
     next[index][field] = Math.min(MAX_CURRENT, Math.max(MIN_CURRENT, value));
   }
+  return next;
+}
+
+/** Set (or clear, with an empty value or 0) what a PV segment may take from the grid, in watts. */
+export function setGridAllowance(plan: Segment[], index: number, raw: string): Segment[] {
+  if (!PV_MODES.includes(plan[index].mode)) return plan;
+  const next = clonePlan(plan);
+  const value = Math.round(Number(raw));
+  if (raw.trim() === '' || !Number.isFinite(value) || value === 0) delete next[index].grid_allowance;
+  else next[index].grid_allowance = Math.min(MAX_GRID_ALLOWANCE, Math.max(-MAX_GRID_ALLOWANCE, value));
   return next;
 }
 

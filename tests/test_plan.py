@@ -31,6 +31,9 @@ def test_default_plan_round_trips():
         [{"to": 0, "mode": "fast"}, {"to": 100, "mode": "off"}],
         [{"to": 100, "mode": "pv_min", "min_current": 5}],
         [{"to": 100, "mode": "fast", "current": 40}],
+        [{"to": 100, "mode": "pv_only", "grid_allowance": 1001}],
+        [{"to": 100, "mode": "pv_min", "grid_allowance": -1500}],
+        [{"to": 100, "mode": "pv_min", "grid_allowance": 12.5}],
         [{"to": 99.5, "mode": "fast"}, {"to": 100, "mode": "off"}],
         [{"to": True, "mode": "fast"}],
         [{"to": 100}],
@@ -74,3 +77,19 @@ def test_boundary_hysteresis_only_applies_downwards():
     assert segment_index_for_soc(plan, 29.5, previous_index=3) == 0
     # A stale index from a longer, older plan is ignored.
     assert segment_index_for_soc(plan, 29.5, previous_index=9) == 0
+
+
+def test_grid_allowance_is_kept_only_where_it_means_something():
+    plan = validate_plan(
+        [{"to": 30, "mode": "fast", "grid_allowance": 200},
+         {"to": 60, "mode": "pv_min", "grid_allowance": "150"},
+         {"to": 80, "mode": "pv_only", "grid_allowance": -200},
+         {"to": 100, "mode": "pv_only", "grid_allowance": 0}]
+    )
+    assert [s.grid_allowance for s in plan] == [None, 150, -200, None]
+    assert plan_as_dicts(plan) == [
+        {"to": 30, "mode": "fast"},
+        {"to": 60, "mode": "pv_min", "grid_allowance": 150},
+        {"to": 80, "mode": "pv_only", "grid_allowance": -200},
+        {"to": 100, "mode": "pv_only"},
+    ]

@@ -33,17 +33,19 @@
           "invert_grid": "Inversează semnul smart meter-ului",
           "phases": "Faze pe care încarcă mașina",
           "max_current": "Curent maxim de încărcare",
-          "charge_mode_select": "Selector mod de încărcare"
+          "charge_mode_select": "Selector mod de încărcare",
+          "v2c_contracted_power": "Putere contractată"
         },
         "data_description": {
           "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
           "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
-          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export. La V2C e folosită doar ca să arate dacă mașina se încarcă din solar sau din rețea.",
+          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export. La V2C arată dacă mașina se încarcă din solar sau din rețea și reglează un interval „PV + putere min” care are o valoare permisă din rețea.",
           "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
           "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației.",
-          "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei."
+          "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei.",
+          "v2c_contracted_power": "Opțional. Puterea pe care o poți lua din rețea, cum e setată în aplicația V2C. Stația o ține în aceeași setare ca „deviația de putere” din PV exclusiv, deci e necesară pentru a da unui interval PV exclusiv o valoare permisă din rețea: acea valoare se scrie cât timp intervalul e activ, iar aceasta se pune înapoi după. Lasă gol ca setarea să nu fie scrisă niciodată."
         }
       }
     }
@@ -68,17 +70,19 @@
           "invert_grid": "Inversează semnul smart meter-ului",
           "phases": "Faze pe care încarcă mașina",
           "max_current": "Curent maxim de încărcare",
-          "charge_mode_select": "Selector mod de încărcare"
+          "charge_mode_select": "Selector mod de încărcare",
+          "v2c_contracted_power": "Putere contractată"
         },
         "data_description": {
           "plug_entity": "Cât timp nu e conectată nicio mașină, nu se schimbă nimic pe stație. Lasă gol pentru a presupune mereu că o mașină e conectată.",
           "car_charging_switch": "Doar pentru mașinile care trebuie pornite explicit (ex. MG). Altfel lasă gol.",
           "v2c_swap_pv_modes": "Activează dacă „PV + putere minimă” și „PV exclusiv” ies inversate pe stația ta.",
           "charger_power_entity": "Afișată pe cardul din dashboard. Fără ea, pentru o stație reglată de această integrare se presupune că trage exact curentul primit.",
-          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export. La V2C e folosită doar ca să arate dacă mașina se încarcă din solar sau din rețea.",
+          "grid_power_entity": "Puterea netă la branșament: pozitivă la import, negativă la export. La V2C arată dacă mașina se încarcă din solar sau din rețea și reglează un interval „PV + putere min” care are o valoare permisă din rețea.",
           "invert_grid": "Activează dacă meter-ul tău raportează exportul ca valoare pozitivă.",
           "max_current": "Folosit la încărcarea rapidă. Lasă gol pentru maximul stației.",
-          "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei."
+          "charge_mode_select": "Opțional. Un selector al stației (de exemplu monofazat / trifazat la V2C) pe care îl poate seta fiecare interval al bateriei.",
+          "v2c_contracted_power": "Opțional. Puterea pe care o poți lua din rețea, cum e setată în aplicația V2C. Stația o ține în aceeași setare ca „deviația de putere” din PV exclusiv, deci e necesară pentru a da unui interval PV exclusiv o valoare permisă din rețea: acea valoare se scrie cât timp intervalul e activ, iar aceasta se pune înapoi după. Lasă gol ca setarea să nu fie scrisă niciodată."
         }
       }
     }
@@ -137,7 +141,7 @@
       "fields": {
         "plan": {
           "name": "Plan",
-          "description": "Listă ordonată de segmente. Fiecare are „to” (procentul la care se termină; ultimul trebuie să fie 100), „mode” (fast, grid_pv, pv_min, pv_only, off) și opțional „current” sau „min_current” în amperi și „charge_mode”."
+          "description": "Listă ordonată de segmente. Fiecare are „to” (procentul la care se termină; ultimul trebuie să fie 100), „mode” (fast, grid_pv, pv_min, pv_only, off) și opțional „current” sau „min_current” în amperi și „charge_mode”. Un segment PV poate avea și „grid_allowance”: wații pe care îi poate lua din rețea (negativ: de lăsat la export), între -1000 și 1000."
         },
         "profile": {
           "name": "Profil",

@@ -39,12 +39,17 @@ def charger_states(hass: HomeAssistant, soc, *, plugged=True) -> None:
     hass.states.async_set(MIN_INTENSITY, "6", LIMITS)
 
 
-def mock_charger(aioclient_mock, mode: int) -> None:
-    aioclient_mock.get(f"http://{HOST}/RealTimeData", json={"DynamicPowerMode": mode})
+def mock_charger(aioclient_mock, mode: int, contracted: int | None = None) -> None:
+    data = {"DynamicPowerMode": mode}
+    if contracted is not None:
+        data["ContractedPower"] = contracted
+    aioclient_mock.get(f"http://{HOST}/RealTimeData", json=data)
     for value in range(6):
         aioclient_mock.get(
             f"http://{HOST}/write/DynamicPowerMode={value}", text="OK"
         )
+    for value in (-200, 0, 150, 7000):
+        aioclient_mock.get(f"http://{HOST}/write/ContractedPower={value}", text="OK")
 
 
 def writes(aioclient_mock) -> list[str]:
@@ -53,6 +58,16 @@ def writes(aioclient_mock) -> list[str]:
         for _, url, *_ in aioclient_mock.mock_calls
         if "/write/" in str(url)
     ]
+
+
+async def set_plan(hass: HomeAssistant, plan: list[dict]) -> None:
+    await hass.services.async_call(
+        DOMAIN,
+        "set_plan",
+        {"entity_id": "sensor.car_charging_mode", "plan": plan},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
 
 
 async def soc_to(hass: HomeAssistant, value) -> None:
@@ -306,3 +321,160 @@ async def test_sensor_reports_what_a_fast_charge_can_reach(
     # No charge-mode select at all.
     controller.config["charge_mode_select"] = None
     assert await reach() == (16, None)
+
+
+ALLOWANCE_PLAN = [
+    {"to": 50, "mode": "pv_only", "grid_allowance": 150},
+    {"to": 80, "mode": "pv_min", "min_current": 6},
+    {"to": 100, "mode": "fast"},
+]
+
+
+async def test_pv_exclusive_allowance_is_the_chargers_own_deviation(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2, contracted=7000)
+    charger_states(hass, 60)
+    await setup_entry(hass, {**CONFIG, "v2c_contracted_power": 7000})
+    await set_plan(hass, ALLOWANCE_PLAN)
+    assert writes(aioclient_mock) == []
+    attrs = hass.states.get("sensor.car_charging_mode").attributes
+    assert attrs["grid_allowance_modes"] == ["pv_only"]
+
+    # Entering PV exclusive: the deviation goes in before the mode, so the
+    # charger never reads the contracted power as a deviation.
+    await soc_to(hass, 20)
+    assert writes(aioclient_mock) == ["ContractedPower=150", "DynamicPowerMode=3"]
+    # The charger still regulates by itself.
+    assert hass.states.get(DYNAMIC).state == "on"
+    assert calls.for_entity(INTENSITY) == []
+
+    # Leaving it: the mode first, then the contracted power is put back.
+    aioclient_mock.clear_requests()
+    mock_charger(aioclient_mock, 3, contracted=150)
+    await soc_to(hass, 60)
+    assert writes(aioclient_mock) == ["DynamicPowerMode=2", "ContractedPower=7000"]
+
+    # A fixed-current range must not inherit a deviation either.
+    await soc_to(hass, 20)
+    aioclient_mock.clear_requests()
+    mock_charger(aioclient_mock, 3, contracted=150)
+    await soc_to(hass, 90)
+    assert writes(aioclient_mock) == ["ContractedPower=7000"]
+
+
+async def test_pv_exclusive_without_allowance_holds_a_zero_deviation(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2, contracted=7000)
+    charger_states(hass, 85)
+    await setup_entry(hass, {**CONFIG, "v2c_contracted_power": 7000})
+    assert writes(aioclient_mock) == ["ContractedPower=0", "DynamicPowerMode=3"]
+
+
+async def test_contracted_power_is_never_written_unless_the_owner_gave_it(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2, contracted=7000)
+    charger_states(hass, 20)
+    await setup_entry(hass, CONFIG)
+    await set_plan(hass, ALLOWANCE_PLAN)
+    await soc_to(hass, 60)
+    await soc_to(hass, 90)
+    assert writes(aioclient_mock) == ["DynamicPowerMode=3"]
+    attrs = hass.states.get("sensor.car_charging_mode").attributes
+    assert attrs["grid_allowance_modes"] == []
+
+
+async def test_disabling_puts_the_contracted_power_back(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2, contracted=7000)
+    charger_states(hass, 20)
+    await setup_entry(hass, {**CONFIG, "v2c_contracted_power": 7000})
+    switch = "switch.car_follow_charging_plan"
+    # Off and on again, so the snapshot is taken with the option in place.
+    for service in ("turn_off", "turn_on"):
+        await hass.services.async_call(
+            "switch", service, {"entity_id": switch}, blocking=True
+        )
+    await set_plan(hass, ALLOWANCE_PLAN)
+    aioclient_mock.clear_requests()
+    mock_charger(aioclient_mock, 3, contracted=150)
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": switch}, blocking=True
+    )
+    assert writes(aioclient_mock) == ["DynamicPowerMode=2", "ContractedPower=7000"]
+
+
+POWER, GRID = "sensor.evse_charge_power", "sensor.evse_house_power"
+REGULATED = {**CONFIG, "charger_power_entity": POWER, "grid_power_entity": GRID}
+
+
+async def regulated_rig(hass: HomeAssistant, aioclient_mock, plan):
+    """A V2C whose power follows the intensity we give it."""
+    mock_charger(aioclient_mock, 2)
+    charger_states(hass, 45)
+    hass.states.async_set(POWER, "0", {"unit_of_measurement": "W"})
+    hass.states.async_set(GRID, "0", {"unit_of_measurement": "W"})
+    await setup_entry(hass, REGULATED)
+    controller = next(iter(hass.data[DOMAIN].values()))
+    clock = [controller.adapter._now()]
+    controller.adapter._now = lambda: clock[0]
+    await set_plan(hass, plan)
+
+    async def step(house: float) -> float:
+        clock[0] += 10
+        amps = float(hass.states.get(INTENSITY).state)
+        hass.states.async_set(POWER, str(amps * 230), {"unit_of_measurement": "W"})
+        hass.states.async_set(
+            GRID, str(house + amps * 230), {"unit_of_measurement": "W"}
+        )
+        await controller.async_evaluate()
+        return float(hass.states.get(INTENSITY).state)
+
+    return step
+
+
+async def test_pv_min_with_an_allowance_is_regulated_by_us(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    plan = [{"to": 100, "mode": "pv_min", "min_current": 8, "grid_allowance": 150}]
+    step = await regulated_rig(hass, aioclient_mock, plan)
+    attrs = hass.states.get("sensor.car_charging_mode").attributes
+    assert attrs["grid_allowance_modes"] == ["pv_min"]
+    # The charger has no deviation in this mode: its modulation is off and
+    # the intensity is ours.
+    assert hass.states.get(DYNAMIC).state == "off"
+    assert hass.states.get(INTENSITY).state == "8.0"
+    assert hass.states.get(PAUSE).state == "off"
+
+    # 2.2 kW of surplus is 9.6 A; with 150 W allowed from the grid, 10 A.
+    for _ in range(6):
+        amps = await step(-2200)
+    assert amps == 10
+    assert hass.states.get("sensor.car_target_current").state == "10"
+    # No sun: never under the range's minimum.
+    for _ in range(6):
+        amps = await step(1500)
+    assert amps == 8
+
+    # Without a grid reading it stays at the minimum and says why.
+    hass.states.async_set(GRID, "unavailable")
+    await next(iter(hass.data[DOMAIN].values())).async_evaluate()
+    assert hass.states.get(INTENSITY).state == "8.0"
+    attrs = hass.states.get("sensor.car_charging_mode").attributes
+    assert attrs["last_error"] == "Grid power sensor unavailable"
+
+
+async def test_pv_min_without_an_allowance_is_left_to_the_charger(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    plan = [{"to": 100, "mode": "pv_min", "min_current": 8}]
+    step = await regulated_rig(hass, aioclient_mock, plan)
+    calls.clear()
+    for _ in range(6):
+        await step(-3000)
+    assert hass.states.get(DYNAMIC).state == "on"
+    assert calls.for_entity(INTENSITY) == []
+    assert hass.states.get("sensor.car_target_current").state == "unknown"

@@ -30,6 +30,7 @@ from .const import (
     CONF_CHARGER_POWER_ENTITY,
     CONF_CHARGER_SWITCH,
     CONF_CHARGER_TYPE,
+    CONF_CONTRACTED_POWER,
     CONF_CURRENT_NUMBER,
     CONF_DYNAMIC_SWITCH,
     CONF_GRID_POWER_ENTITY,
@@ -87,6 +88,15 @@ def _entities_schema(charger_type: str, *, with_soc: bool) -> vol.Schema:
         fields[vol.Optional(CONF_V2C_SWAP_PV_MODES, default=False)] = (
             selector.BooleanSelector()
         )
+        fields[vol.Optional(CONF_CONTRACTED_POWER)] = selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=1000,
+                max=50000,
+                step=100,
+                unit_of_measurement="W",
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        )
     else:
         fields[vol.Required(CONF_CURRENT_NUMBER)] = _entity("number")
         fields[vol.Optional(CONF_CHARGER_SWITCH)] = _entity("switch")
@@ -128,8 +138,9 @@ def _clean(schema: vol.Schema, user_input: dict[str, Any]) -> dict[str, Any]:
     data.update(user_input)
     if data.get(CONF_PHASES) is not None:
         data[CONF_PHASES] = int(data[CONF_PHASES])
-    if data.get(CONF_MAX_CURRENT) is not None:
-        data[CONF_MAX_CURRENT] = int(data[CONF_MAX_CURRENT])
+    for key in (CONF_MAX_CURRENT, CONF_CONTRACTED_POWER):
+        if data.get(key) is not None:
+            data[key] = int(data[key])
     return data
 
 

@@ -33,17 +33,19 @@
           "invert_grid": "Invert the smart meter sign",
           "phases": "Phases the car charges on",
           "max_current": "Maximum charging current",
-          "charge_mode_select": "Charge mode select"
+          "charge_mode_select": "Charge mode select",
+          "v2c_contracted_power": "Contracted power"
         },
         "data_description": {
           "plug_entity": "Nothing is changed on the charger while no car is plugged in. Leave empty to always assume a car is connected.",
           "car_charging_switch": "Only for cars that need to be told to start (e.g. MG). Leave empty otherwise.",
           "v2c_swap_pv_modes": "Turn on if \"PV + minimum power\" and \"PV exclusive\" come out reversed on your charger.",
           "charger_power_entity": "Shown on the dashboard card. Without it, a charger regulated by this integration is assumed to draw exactly the current it was given.",
-          "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting. On a V2C it is only used to show whether the car is charging from solar or from the grid.",
+          "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting. On a V2C it shows whether the car is charging from solar or from the grid, and regulates a \"PV + min power\" range that has an amount allowed from the grid.",
           "invert_grid": "Turn on if your meter reports export as a positive value.",
           "max_current": "Used for fast charging. Leave empty to use the charger's own maximum.",
-          "charge_mode_select": "Optional. A select on the charger (for example single / three phase on a V2C) that each battery range can set."
+          "charge_mode_select": "Optional. A select on the charger (for example single / three phase on a V2C) that each battery range can set.",
+          "v2c_contracted_power": "Optional. The power your site may take from the grid, as set in the V2C app. The charger keeps it in the same setting as the \"power deviation\" of PV exclusive, so it is needed to give a PV exclusive range an amount allowed from the grid: that amount is written while such a range is active, and this value is put back afterwards. Leave empty to never write that setting."
         }
       }
     }
@@ -68,17 +70,19 @@
           "invert_grid": "Invert the smart meter sign",
           "phases": "Phases the car charges on",
           "max_current": "Maximum charging current",
-          "charge_mode_select": "Charge mode select"
+          "charge_mode_select": "Charge mode select",
+          "v2c_contracted_power": "Contracted power"
         },
         "data_description": {
           "plug_entity": "Nothing is changed on the charger while no car is plugged in. Leave empty to always assume a car is connected.",
           "car_charging_switch": "Only for cars that need to be told to start (e.g. MG). Leave empty otherwise.",
           "v2c_swap_pv_modes": "Turn on if \"PV + minimum power\" and \"PV exclusive\" come out reversed on your charger.",
           "charger_power_entity": "Shown on the dashboard card. Without it, a charger regulated by this integration is assumed to draw exactly the current it was given.",
-          "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting. On a V2C it is only used to show whether the car is charging from solar or from the grid.",
+          "grid_power_entity": "Net power at the grid connection: positive when importing, negative when exporting. On a V2C it shows whether the car is charging from solar or from the grid, and regulates a \"PV + min power\" range that has an amount allowed from the grid.",
           "invert_grid": "Turn on if your meter reports export as a positive value.",
           "max_current": "Used for fast charging. Leave empty to use the charger's own maximum.",
-          "charge_mode_select": "Optional. A select on the charger (for example single / three phase on a V2C) that each battery range can set."
+          "charge_mode_select": "Optional. A select on the charger (for example single / three phase on a V2C) that each battery range can set.",
+          "v2c_contracted_power": "Optional. The power your site may take from the grid, as set in the V2C app. The charger keeps it in the same setting as the \"power deviation\" of PV exclusive, so it is needed to give a PV exclusive range an amount allowed from the grid: that amount is written while such a range is active, and this value is put back afterwards. Leave empty to never write that setting."
         }
       }
     }
@@ -137,7 +141,7 @@
       "fields": {
         "plan": {
           "name": "Plan",
-          "description": "Ordered list of segments. Each has \"to\" (battery % where it ends; the last one must be 100), \"mode\" (fast, grid_pv, pv_min, pv_only, off) and optionally \"current\" or \"min_current\" in amps and \"charge_mode\"."
+          "description": "Ordered list of segments. Each has \"to\" (battery % where it ends; the last one must be 100), \"mode\" (fast, grid_pv, pv_min, pv_only, off) and optionally \"current\" or \"min_current\" in amps and \"charge_mode\". A PV segment may also have \"grid_allowance\": watts it may take from the grid (negative: to leave as export), -1000 to 1000."
         },
         "profile": {
           "name": "Profile",

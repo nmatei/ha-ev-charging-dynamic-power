@@ -16,6 +16,8 @@ interface Strings {
   battery: string;
   mode_label: string;
   min_current: string;
+  grid_allowance: string;
+  grid_allowance_hint: string;
   current: string;
   current_placeholder: string;
   current_hint: string;
@@ -113,6 +115,9 @@ const en: Strings = {
   battery: 'Battery',
   mode_label: 'Mode',
   min_current: 'Minimum current (A)',
+  grid_allowance: 'Allowed from grid (W)',
+  grid_allowance_hint:
+    'Between -{max} and {max} W. Positive: may take this much from the grid, so the last amp of solar is used instead of exported. Negative: always leaves this much as export. Empty = 0.',
   current: 'Current (A)',
   current_placeholder: 'max',
   current_hint: 'Between {min} and {max} A. Empty = the charger maximum.',
@@ -211,6 +216,9 @@ const ro: Strings = {
   battery: 'Baterie',
   mode_label: 'Mod',
   min_current: 'Curent minim (A)',
+  grid_allowance: 'Permis din rețea (W)',
+  grid_allowance_hint:
+    'Între -{max} și {max} W. Pozitiv: poate lua atât din rețea, ca ultimul amper produs de panouri să fie folosit, nu injectat. Negativ: lasă mereu atât la export. Gol = 0.',
   current: 'Curent (A)',
   current_placeholder: 'max',
   current_hint: 'Între {min} și {max} A. Gol = maximul stației.',

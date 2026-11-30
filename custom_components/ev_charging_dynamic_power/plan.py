@@ -16,6 +16,7 @@ import re
 from typing import Any
 
 from .const import (
+    GRID_ALLOWANCE_MAX,
     MAX_CURRENT,
     MIN_CURRENT,
     MODE_FAST,
@@ -51,6 +52,9 @@ class Segment:
     # charge. Both set or both None (all day). "HH:MM", "sunrise" or "sunset".
     start: str | None = None
     end: str | None = None
+    # PV modes: watts the regulation may take from the grid (negative: must
+    # leave as export). None means 0.
+    grid_allowance: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"to": self.to, "mode": self.mode}
@@ -63,6 +67,8 @@ class Segment:
         if self.start is not None and self.end is not None:
             data["start"] = self.start
             data["end"] = self.end
+        if self.grid_allowance is not None:
+            data["grid_allowance"] = self.grid_allowance
         return data
 
 
@@ -107,6 +113,20 @@ def _charge_mode(raw: dict[str, Any], index: int) -> str | None:
     if not isinstance(value, str) or len(value) > 50:
         raise PlanError(f"Segment {index + 1}: charge_mode must be a short text")
     return value
+
+
+def _grid_allowance(raw: dict[str, Any], mode: str, index: int) -> int | None:
+    value = raw.get("grid_allowance")
+    # Only the PV modes regulate against the grid; elsewhere it means nothing.
+    if value is None or value == "" or mode not in (MODE_PV_MIN, MODE_PV_ONLY):
+        return None
+    watts = _as_int(value, f"Segment {index + 1}: grid_allowance")
+    if abs(watts) > GRID_ALLOWANCE_MAX:
+        raise PlanError(
+            f"Segment {index + 1}: grid_allowance must be between "
+            f"-{GRID_ALLOWANCE_MAX} and {GRID_ALLOWANCE_MAX} W"
+        )
+    return watts or None
 
 
 def _moment(value: Any, what: str) -> str:
@@ -189,6 +209,7 @@ def validate_plan(raw: Any) -> list[Segment]:
                 current=_current(item, "current", index),
                 min_current=_current(item, "min_current", index),
                 charge_mode=_charge_mode(item, index),
+                grid_allowance=_grid_allowance(item, mode, index),
                 **_hours(item, mode, index),
             )
         )

@@ -9,6 +9,7 @@ import {
   samePlan,
   setChargeMode,
   setCurrent,
+  setGridAllowance,
   setHours,
   setMode,
   splitSegment,
@@ -180,4 +181,25 @@ test('a fast range reports the current and power it can reach', () => {
   assert.deepEqual(fastLimit(fast, 32, null), { amps: 32, kw: null });
   assert.equal(fastLimit(fast, undefined, undefined), null);
   assert.deepEqual(fastLimit({ ...fast, current: 10 }, undefined, 1), { amps: 10, kw: 2.3 });
+});
+
+test('a grid allowance is clamped, cleared by 0, and only kept on modes that take it', () => {
+  assert.equal(setGridAllowance(plan(), 1, '150')[1].grid_allowance, 150);
+  assert.equal(setGridAllowance(plan(), 1, '-250.4')[1].grid_allowance, -250);
+  assert.equal(setGridAllowance(plan(), 1, '5000')[1].grid_allowance, 1000);
+  assert.equal(setGridAllowance(plan(), 1, '-5000')[1].grid_allowance, -1000);
+  const set = setGridAllowance(plan(), 1, '150');
+  assert.equal('grid_allowance' in setGridAllowance(set, 1, '0')[1], false);
+  assert.equal('grid_allowance' in setGridAllowance(set, 1, '')[1], false);
+  // Not a PV range: nothing to allow.
+  const fast = plan();
+  assert.equal(setGridAllowance(fast, 0, '150'), fast);
+
+  assert.equal(setMode(set, 1, 'pv_only')[1].grid_allowance, 150);
+  assert.equal('grid_allowance' in setMode(set, 1, 'fast')[1], false);
+  // A charger that honours it in PV exclusive only.
+  assert.equal(setMode(set, 1, 'pv_only', ['pv_only'])[1].grid_allowance, 150);
+  const exclusive = setMode(set, 1, 'pv_only', ['pv_only']);
+  assert.equal('grid_allowance' in setMode(exclusive, 1, 'pv_min', ['pv_only'])[1], false);
+  assert.equal(samePlan(set, plan()), false);
 });

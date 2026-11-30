@@ -84,6 +84,11 @@ class ChargerAdapter(ABC):
         return None
 
     @property
+    def grid_allowance_modes(self) -> list[str]:
+        """Modes in which this charger can honour a segment's grid allowance."""
+        return []
+
+    @property
     def _owned_entities(self) -> list[str]:
         """Charger entities this adapter writes: what a snapshot records."""
         entity_id = self.config.get(CONF_CHARGE_MODE_SELECT)

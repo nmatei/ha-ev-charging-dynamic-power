@@ -8,7 +8,6 @@ negative = export).
 
 from __future__ import annotations
 
-from collections import deque
 import logging
 import math
 import time
@@ -30,18 +29,16 @@ from ..const import (
     MODE_GRID_PV,
     MODE_OFF,
     MODE_PV_MIN,
+    MODE_PV_ONLY,
     MODE_SCHEDULE,
 )
 from ..plan import Segment
 from .base import ChargerAdapter, float_state, power_watts
+from .regulator import SurplusMeter
 
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_MAX_CURRENT = 16
-# Surplus is averaged over this window to ride out clouds and kettles.
-AVERAGE_SECONDS = 30
-# Minimum time between two current changes while regulating.
-ADJUST_SECONDS = 10
 # PV-only: surplus must be missing / present this long before stop / start.
 STOP_DELAY_SECONDS = 120
 START_DELAY_SECONDS = 60
@@ -58,8 +55,7 @@ class CalculatedAdapter(ChargerAdapter):
         self._grid: str | None = config.get(CONF_GRID_POWER_ENTITY)
         self._invert = bool(config.get(CONF_INVERT_GRID))
         self._phases = int(config.get(CONF_PHASES) or 1)
-        self._samples: deque[tuple[float, float]] = deque()
-        self._last_adjust = 0.0
+        self._meter = SurplusMeter(hass, self._grid, self._invert, self._charger_watts)
         self._lacking_since: float | None = None
         self._enough_since: float | None = None
         self._pv_running = False
@@ -77,7 +73,7 @@ class CalculatedAdapter(ChargerAdapter):
 
     def reset(self) -> None:
         super().reset()
-        self._samples.clear()
+        self._meter.clear()
         self._lacking_since = None
         self._enough_since = None
         self._pv_running = False
@@ -101,6 +97,10 @@ class CalculatedAdapter(ChargerAdapter):
     def phases(self) -> int | None:
         return self._phases
 
+    @property
+    def grid_allowance_modes(self) -> list[str]:
+        return [MODE_PV_MIN, MODE_PV_ONLY]
+
     def _charger_watts(self) -> float:
         """Power the charger is drawing right now."""
         measured = power_watts(self.hass, self._charger_power)
@@ -111,19 +111,6 @@ class CalculatedAdapter(ChargerAdapter):
             return 0.0
         amps = float_state(self.hass, self._number) or 0.0
         return amps * DEFAULT_VOLTAGE * self._phases
-
-    def _surplus_amps(self, now: float) -> float | None:
-        """Current the car could draw without importing, averaged."""
-        grid = power_watts(self.hass, self._grid)
-        if grid is None:
-            return None
-        if self._invert:
-            grid = -grid
-        available = self._charger_watts() - grid
-        self._samples.append((now, available / (DEFAULT_VOLTAGE * self._phases)))
-        while self._samples and now - self._samples[0][0] > AVERAGE_SECONDS:
-            self._samples.popleft()
-        return sum(amps for _, amps in self._samples) / len(self._samples)
 
     # --- actions -------------------------------------------------------------
 
@@ -147,9 +134,9 @@ class CalculatedAdapter(ChargerAdapter):
         """Charge at ``amps``. Regulated changes are rate limited."""
         self.wants_charging = True
         self.target_current = amps
-        rate_limited = regulate and now - self._last_adjust < ADJUST_SECONDS
+        rate_limited = regulate and self._meter.rate_limited(now)
         if not rate_limited and await self._set_number(self._number, amps):
-            self._last_adjust = now
+            self._meter.adjusted(now)
         await self._set_switch(self._switch, True)
 
     async def async_apply(self, segment: Segment) -> None:
@@ -182,7 +169,7 @@ class CalculatedAdapter(ChargerAdapter):
             await self._charge_at(amps, now, regulate=False)
             return
 
-        surplus = self._surplus_amps(now)
+        surplus = self._meter.amps(now, self._phases, segment.grid_allowance or 0)
         if surplus is None:
             self.last_error = self.last_error or "Grid power sensor unavailable"
 

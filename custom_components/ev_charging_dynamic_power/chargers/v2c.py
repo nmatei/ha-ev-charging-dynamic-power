@@ -5,12 +5,17 @@ minimum / fixed intensity, pause it, and choose the dynamic power mode
 (PV + minimum vs PV exclusive). That last one is not exposed by the Home
 Assistant ``v2c`` integration, so it is written straight to the charger's
 local HTTP API when its address is known.
+
+A segment's grid allowance is the charger's own "power deviation" in PV
+exclusive. PV + minimum has no such setting, so a segment with an allowance
+there is regulated by us instead, through the fixed intensity.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from typing import Any
 
@@ -22,19 +27,25 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from ..const import (
     CONF_CHARGE_MODE_SELECT,
     CONF_CHARGER_ENTITY,
+    CONF_CHARGER_POWER_ENTITY,
+    CONF_CONTRACTED_POWER,
     CONF_DYNAMIC_SWITCH,
+    CONF_GRID_POWER_ENTITY,
     CONF_INTENSITY_NUMBER,
+    CONF_INVERT_GRID,
     CONF_MAX_CURRENT,
     CONF_MIN_INTENSITY_NUMBER,
     CONF_PAUSE_SWITCH,
     CONF_V2C_HOST,
     CONF_V2C_SWAP_PV_MODES,
+    DEFAULT_VOLTAGE,
     MAX_CURRENT,
     MIN_CURRENT,
     MODE_FAST,
     MODE_GRID_PV,
     MODE_OFF,
     MODE_PV_MIN,
+    MODE_PV_ONLY,
     MODE_SCHEDULE,
     V2C_MODE_PV_MIN,
     V2C_MODE_PV_ONLY,
@@ -42,7 +53,8 @@ from ..const import (
 )
 from ..discovery import v2c_host
 from ..plan import Segment
-from .base import ChargerAdapter
+from .base import ChargerAdapter, power_watts
+from .regulator import SurplusMeter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,6 +67,11 @@ MODE_RETRY_SECONDS = 60
 # Options of the charge-mode select that say how many phases are in use;
 # "mixed" lets the charger choose, so it is left out.
 CHARGE_MODE_PHASES = {"monophasic": 1, "threephasic": 3}
+# Local API fields. ContractedPower has two meanings: the power deviation to
+# hold against the grid in PV exclusive, the site's contracted power (house +
+# charger) in every other mode.
+POWER_MODE = "DynamicPowerMode"
+CONTRACTED_POWER = "ContractedPower"
 
 
 class V2CAdapter(ChargerAdapter):
@@ -68,10 +85,17 @@ class V2CAdapter(ChargerAdapter):
         self._pause: str | None = config.get(CONF_PAUSE_SWITCH)
         self._intensity: str | None = config.get(CONF_INTENSITY_NUMBER)
         self._min_intensity: str | None = config.get(CONF_MIN_INTENSITY_NUMBER)
-        self._confirmed_mode: int | None = None
+        self._confirmed: dict[str, int] | None = None
         self._confirmed_at = 0.0
         self._failed_at = 0.0
         self._power_mode_error: str | None = None
+        self._meter = SurplusMeter(
+            hass,
+            config.get(CONF_GRID_POWER_ENTITY),
+            bool(config.get(CONF_INVERT_GRID)),
+            self._charger_watts,
+        )
+        self._now = time.monotonic  # replaceable clock, for tests
 
     @property
     def charger_key(self) -> str:
@@ -94,23 +118,43 @@ class V2CAdapter(ChargerAdapter):
         own = [self._intensity, self._min_intensity, self._dynamic, self._pause]
         return [*super()._owned_entities, *(e for e in own if e)]
 
+    def reset(self) -> None:
+        super().reset()
+        self._meter.clear()
+
+    @property
+    def _contracted_power(self) -> int | None:
+        """The site's contracted power, when the owner told us."""
+        value = self.config.get(CONF_CONTRACTED_POWER)
+        return int(value) if value else None
+
     async def async_snapshot(self) -> dict[str, Any]:
         snapshot = await super().async_snapshot()
-        mode = await self._read_power_mode()
-        if mode is not None:
-            snapshot["power_mode"] = mode
+        data = await self._read_settings()
+        if isinstance(data.get(POWER_MODE), int):
+            snapshot["power_mode"] = data[POWER_MODE]
+        # Only recorded when we may change it.
+        power = data.get(CONTRACTED_POWER)
+        if self._contracted_power is not None and isinstance(power, (int, float)):
+            snapshot["contracted_power"] = int(power)
         return snapshot
 
     async def async_restore(self, snapshot: dict[str, Any] | None) -> None:
         # With nothing recorded (the instance was already running when
         # snapshots were introduced) the app's schedule is the best guess at
         # how the charger was set up.
-        mode = (snapshot or {}).get("power_mode", V2C_MODE_SCHEDULE)
-        self._confirmed_mode = None
+        mode = int((snapshot or {}).get("power_mode", V2C_MODE_SCHEDULE))
+        exclusive = mode == self._power_mode_value(MODE_PV_ONLY)
+        power = (snapshot or {}).get("contracted_power")
+        if power is None and not exclusive:
+            # Nothing recorded: do not leave a deviation of ours where the
+            # charger will read it as the contracted power.
+            power = self._contracted_power
+        self._confirmed = None
         self._failed_at = 0.0
-        await self._ensure_power_mode(int(mode))
+        await self._ensure_settings(self._settings(mode, power, exclusive))
         await super().async_restore(snapshot)
-        self._confirmed_mode = None
+        self._confirmed = None
 
     def _power_mode_value(self, mode: str) -> int:
         if mode == MODE_SCHEDULE:
@@ -137,6 +181,75 @@ class V2CAdapter(ChargerAdapter):
         state = self.hass.states.get(entity_id) if entity_id else None
         return CHARGE_MODE_PHASES.get(state.state) if state else None
 
+    @property
+    def _regulates(self) -> bool:
+        """Whether we can regulate ourselves: a grid reading and the intensity."""
+        return bool(self.config.get(CONF_GRID_POWER_ENTITY) and self._intensity)
+
+    @property
+    def grid_allowance_modes(self) -> list[str]:
+        modes = [MODE_PV_MIN] if self._regulates else []
+        if self._contracted_power is not None and self._host:
+            modes.append(MODE_PV_ONLY)
+        return modes
+
+    def _regulation_phases(self, segment: Segment) -> int:
+        """Phases to convert watts to amps with while we regulate."""
+        phases = CHARGE_MODE_PHASES.get(segment.charge_mode or "") or self.phases
+        if phases:
+            return phases
+        # "mixed" leaves the choice to the charger: assume three, so the
+        # current we ask for cannot draw more than the surplus.
+        return 3 if self.config.get(CONF_CHARGE_MODE_SELECT) else 1
+
+    def _charger_watts(self) -> float:
+        """Power the charger is drawing right now."""
+        measured = power_watts(self.hass, self.config.get(CONF_CHARGER_POWER_ENTITY))
+        if measured is not None:
+            return max(0.0, measured)
+        # No power sensor: assume it draws what we last asked for.
+        return (self.target_current or 0.0) * DEFAULT_VOLTAGE * (self.phases or 1)
+
+    @staticmethod
+    def _settings(
+        mode: int | None, contracted: int | None, power_first: bool
+    ) -> dict[str, int]:
+        """Local API fields to set, in the order to write them.
+
+        The charger must never read the contracted power as a deviation (it
+        would charge from the grid), so entering PV exclusive writes the
+        deviation first and leaving it writes the mode first.
+        """
+        fields: dict[str, int] = {}
+        if mode is not None:
+            fields[POWER_MODE] = mode
+        if contracted is not None:
+            fields[CONTRACTED_POWER] = contracted
+        return dict(reversed(fields.items())) if power_first else fields
+
+    def _wanted_settings(self, segment: Segment) -> dict[str, int]:
+        mode = segment.mode
+        contracted = self._contracted_power
+        if mode == MODE_SCHEDULE:
+            # The app's schedule sets its own power per period.
+            return self._settings(V2C_MODE_SCHEDULE, None, False)
+        if mode == MODE_PV_ONLY:
+            deviation = None if contracted is None else segment.grid_allowance or 0
+            return self._settings(self._power_mode_value(mode), deviation, True)
+        if mode == MODE_PV_MIN and not self._regulated(segment):
+            return self._settings(self._power_mode_value(mode), contracted, False)
+        # Fixed intensity: the dynamic power mode does not matter, but a
+        # deviation left behind would be read as the contracted power.
+        return self._settings(None, contracted, False)
+
+    def _regulated(self, segment: Segment) -> bool:
+        """PV + minimum with an allowance: the charger cannot, so we regulate."""
+        return (
+            segment.mode == MODE_PV_MIN
+            and bool(segment.grid_allowance)
+            and self._regulates
+        )
+
     async def async_apply(self, segment: Segment) -> None:
         mode = segment.mode
         self.wants_charging = mode != MODE_OFF
@@ -148,7 +261,7 @@ class V2CAdapter(ChargerAdapter):
             return
 
         error = await self._apply_charge_mode(segment)
-        pv_mode = mode not in (MODE_FAST, MODE_GRID_PV)
+        await self._ensure_settings(self._wanted_settings(segment))
 
         if mode in (MODE_FAST, MODE_GRID_PV):
             amps = self._max_current()
@@ -157,11 +270,12 @@ class V2CAdapter(ChargerAdapter):
             self.target_current = amps
             await self._set_switch(self._dynamic, False)
             await self._set_number(self._intensity, amps)
+        elif self._regulated(segment):
+            error = error or await self._regulate(segment)
         else:
             # PV modes: the charger modulates between its min and max.
             # Schedule: it follows the profiles set up in its own app.
             self.target_current = None
-            await self._ensure_power_mode(self._power_mode_value(mode))
             if mode == MODE_PV_MIN:
                 await self._set_number(
                     self._min_intensity, float(segment.min_current or MIN_CURRENT)
@@ -169,15 +283,34 @@ class V2CAdapter(ChargerAdapter):
             await self._set_switch(self._dynamic, True)
 
         await self._set_switch(self._pause, False)
-        self.last_error = error or (self._power_mode_error if pv_mode else None)
+        self.last_error = error or self._power_mode_error
+
+    async def _regulate(self, segment: Segment) -> str | None:
+        """Follow the surplus plus the allowance, never under the minimum."""
+        now = self._now()
+        low, _ = self._number_limits(self._intensity, MIN_CURRENT, MAX_CURRENT)
+        high = self._max_current()
+        floor = min(high, max(low, float(segment.min_current or MIN_CURRENT)))
+        surplus = self._meter.amps(
+            now, self._regulation_phases(segment), segment.grid_allowance or 0
+        )
+        amps = floor if surplus is None else min(high, max(floor, math.floor(surplus)))
+        self.target_current = amps
+        # Taking over from the charger's own modulation is not a regulation
+        # step: set the current at once.
+        taking_over = await self._set_switch(self._dynamic, False)
+        if taking_over or not self._meter.rate_limited(now):
+            if await self._set_number(self._intensity, amps):
+                self._meter.adjusted(now)
+        return None if surplus is not None else "Grid power sensor unavailable"
 
     # --- local HTTP API ------------------------------------------------------
 
-    async def _read_power_mode(self) -> int | None:
-        """The charger's DynamicPowerMode, or None when it cannot be read."""
+    async def _read_settings(self) -> dict[str, Any]:
+        """The charger's RealTimeData; empty when it cannot be read."""
         host = self._host
         if not host:
-            return None
+            return {}
         try:
             # Reading the body releases the connection, so no context manager.
             resp = await async_get_clientsession(self.hass).get(
@@ -187,18 +320,21 @@ class V2CAdapter(ChargerAdapter):
             data = await resp.json(content_type=None)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             _LOGGER.debug("V2C RealTimeData not read from %s: %s", host, err)
-            return None
-        mode = data.get("DynamicPowerMode")
-        return mode if isinstance(mode, int) else None
+            return {}
+        return data if isinstance(data, dict) else {}
 
-    async def _ensure_power_mode(self, wanted: int) -> None:
-        """Make sure the charger's DynamicPowerMode is ``wanted``."""
+    async def _ensure_settings(self, wanted: dict[str, int]) -> None:
+        """Make sure the charger's local API fields have the ``wanted`` values.
+
+        Written in the order given, and only where the charger differs.
+        """
         host = self._host
-        if not host:
+        if not host or not wanted:
+            self._power_mode_error = None
             return
         now = time.monotonic()
         if (
-            self._confirmed_mode == wanted
+            self._confirmed == wanted
             and now - self._confirmed_at < MODE_RECHECK_SECONDS
         ):
             return
@@ -212,12 +348,13 @@ class V2CAdapter(ChargerAdapter):
             )
             resp.raise_for_status()
             data = await resp.json(content_type=None)
-            current = data.get("DynamicPowerMode")
-            if current != wanted:
-                _LOGGER.debug("V2C DynamicPowerMode %s -> %s", current, wanted)
+            for field, value in wanted.items():
+                current = data.get(field)
+                if current == value:
+                    continue
+                _LOGGER.debug("V2C %s %s -> %s", field, current, value)
                 resp = await session.get(
-                    f"http://{host}/write/DynamicPowerMode={wanted}",
-                    timeout=HTTP_TIMEOUT,
+                    f"http://{host}/write/{field}={value}", timeout=HTTP_TIMEOUT
                 )
                 resp.raise_for_status()
                 body = (await resp.text()).strip()
@@ -225,12 +362,12 @@ class V2CAdapter(ChargerAdapter):
                     raise ValueError(f"charger answered {body!r}")
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             self._failed_at = now
-            self._confirmed_mode = None
+            self._confirmed = None
             self._power_mode_error = f"V2C dynamic power mode not set: {err}"
             _LOGGER.warning("%s (%s)", self._power_mode_error, host)
             return
 
         self._failed_at = 0.0
-        self._confirmed_mode = wanted
+        self._confirmed = dict(wanted)
         self._confirmed_at = now
         self._power_mode_error = None

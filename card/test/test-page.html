@@ -102,7 +102,7 @@
           name: 'Safe & Eco',
           plan: [
             { to: 30, mode: 'fast' },
-            { to: 60, mode: 'pv_min', min_current: 8, charge_mode: 'monophasic' },
+            { to: 60, mode: 'pv_min', min_current: 8, charge_mode: 'monophasic', grid_allowance: 150 },
             { to: 80, mode: 'pv_min', min_current: 6 },
             { to: 90, mode: 'pv_only' },
             { to: 100, mode: 'off' },
@@ -220,6 +220,7 @@
                 power_source: params.get('source'),
                 charge_mode_options: params.has('nomodes') ? [] : ['mixed', 'monophasic', 'threephasic'],
                 max_current: params.has('nomax') ? undefined : Number(params.get('max') ?? 32),
+                grid_allowance_modes: params.has('noallowance') ? [] : ['pv_min', 'pv_only'],
                 phases: params.has('phases') ? Number(params.get('phases')) || null : 1,
               },
             },

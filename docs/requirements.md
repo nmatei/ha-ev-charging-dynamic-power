@@ -66,8 +66,13 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - la dezactivare, stația revine la setările pe care le avea înainte (ce avea utilizatorul la origine)
 - „Dezactivat” apare în lista de profile, ca un profil, și pot comuta pe el la fel ca pe celelalte; folosește același mecanism ca întrerupătorul „follow charging plan”
 
+## marjă de consum din rețea pe modurile PV
+- pe fiecare interval „PV + min” sau „PV exclusiv” pot seta o marjă în W, între −1000 și +1000 (ca să acopere și trifazatul): pozitivă = cât am voie să iau din rețea, ca să consum și ultimul amper produs de panouri în loc să-l injectez (ex.: injectez 100 W și accept să iau 120 W din rețea ca să urc un amper); negativă = cât las mereu la export
+- unde stația poate face singură acest lucru, o las pe ea: la V2C pe „PV exclusiv” marja este deviația de putere a stației (Power Deviation, vezi docs/examples/pw-exclusive-power-deviation-w.png)
+- unde stația nu poate (V2C pe „PV + min”, TOP AC), schimbarea amperajului o face integrarea
+- la V2C nu vreau să stric puterea contractată: stația o ține în același câmp ca deviația, deci o dau eu în Configure și se pune înapoi la ieșirea din „PV exclusiv”; fără ea nu se scrie nimic în acel câmp
+- vreau să știu cine modulează intensitatea: la V2C stația (din contorul ei), la TOP AC integrarea (din smart meter)
 
-# TODO 
+# TODO
 
-pentru modurile PV sau PV exclusive, as vrea sa adaugam inca un config pentru a permite o marja de consum din retea (exemplu extra Allowed in W), scopul este sa nu astepte sa creasca singur doar cand are 1A in plus sa creasca acel minim si sa nu injeceze in retea surplus de W (ex poate injecta 100W, pe care am putea sa-i consumam noi, chiar daca trebuie sa iau inca 120W din retea). acest lucru trebuie sa-l permite pentru fiecare range.
-- clarifica-mi cum ar merge acum procesul de schimbare a intensitatii pentru V2C si pentru TOP AC, vreau sa stiu cine face modularizarea de intensitate (cine hotaraste cand se schimba intensitatea) -  probabil Power Deviation W (vezi docs/examples/pw-exclusive-power-deviation-w.png)
+- de verificat acasă, pe stația V2C: câmpul ContractedPower din /RealTimeData (nume, unitate, valoare) pe „PV exclusiv” și pe alt mod, și semnul lui house_power ziua, cu export
