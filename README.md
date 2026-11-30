@@ -2,6 +2,8 @@
 
 A Home Assistant integration that charges your electric car differently depending on how full the battery is. You draw ranges on a 0–100 % battery bar and pick a charging mode for each one:
 
+<img src="docs/examples/ev-charging-plan-card.png" alt="The EV Charging Plan card: a battery bar split into ranges, each with its charging mode, the profiles above it and the charger's live power in the header" width="520">
+
 | Battery | Mode |
 |---|---|
 | 0–30 % | Fast charge |
@@ -81,6 +83,10 @@ Edit a dashboard → **Add card** → **EV Charging Plan**, and select the pair'
 - If the charger has a charge mode selector (single / three phase on a V2C), each range can set it; "Leave as is" keeps whatever the charger is on.
 - **Active hours** limits a range to part of the day: "All day", or "Only between" a start and a stop, each "At a time", "Sunrise" or "Sunset". "Sunrise – Sunset" in the same list sets both ends in one tap. A range with hours shows a small clock; while it is the active range but outside its hours, the card says when it starts ("Scheduled at 07:30").
 - **Save** applies the plan immediately.
+
+Tapping a range opens its settings under the bar:
+
+<img src="docs/examples/ev-charging-plan-card-edit-mode.png" alt="A range selected in the card: mode buttons, charge mode, minimum current, active hours, Split and Delete range" width="420">
 
 ### Profiles
 
