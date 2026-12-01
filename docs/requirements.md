@@ -79,6 +79,14 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - valorile din lista „Charge mode” sunt mai scurte (ex.: „1 phase”, „3 phase”)
 - explicația de sub „Active hours” dispare, e inutilă
 
+## diagnoză: ce știm de la stație și ce i-am trimis
+- pe lângă „Charging mode” și „Target current”, vreau senzori pe dispozitivul integrării care să-mi spună:
+  - cine face modularea intensității: stația, integrarea sau nimeni
+  - ce regim am trimis spre stație și cu ce valori (ex.: intensitatea pe care o trimitem când modulează integrarea, intensitatea minimă, modul PV scris în stație)
+  - ce setări am citit de la stație (ex.: modul PV, puterea contractată, intensitatea minimă și maximă, pauza modulării) și ce entități și opțiuni folosește integrarea
+- scop: când stația nu face ce cere planul (ex.: pe „PV + min” se oprește când pornește un consumator mare), să văd imediat de unde vine diferența
+- formularul de configurare nu mă lasă să aleg din greșeală comutatorul „Pause dynamic control modulation” în locul lui „Dynamic intensity modulation”
+
 # TODO
 
 - de verificat acasă, pe stația V2C: câmpul ContractedPower din /RealTimeData (nume, unitate, valoare) pe „PV exclusiv” și pe alt mod, și semnul lui house_power ziua, cu export

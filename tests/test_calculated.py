@@ -315,3 +315,27 @@ async def test_grid_allowance_lowers_what_pv_exclusive_needs_to_start(
         "grid_allowance_modes"
     ]
     assert modes == ["pv_min", "pv_only"]
+
+
+async def test_sensors_say_we_regulate_a_charger_that_only_takes_a_current(
+    hass: HomeAssistant, calls: Calls
+) -> None:
+    rig = await make_rig(hass, 45)
+    await rig.step(house=-3000)
+    assert hass.states.get("sensor.car_regulated_by").state == "integration"
+    sent = hass.states.get("sensor.car_sent_to_charger")
+    assert sent.state == "fixed_current"
+    assert sent.attributes == {
+        "current": rig.amps,
+        "charging": True,
+        "options": sent.attributes["options"],
+        "device_class": "enum",
+        "friendly_name": "Car Sent to charger",
+    }
+    # This kind of charger has no settings of its own to read.
+    assert hass.states.get("sensor.car_charger_settings") is None
+
+    hass.states.async_set(SOC, "95")
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.car_regulated_by").state == "none"
+    assert hass.states.get("sensor.car_sent_to_charger").state == "paused"

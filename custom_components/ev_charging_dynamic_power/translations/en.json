@@ -48,6 +48,9 @@
           "v2c_contracted_power": "Optional. The power your site may take from the grid, as set in the V2C app. The charger keeps it in the same setting as the \"power deviation\" of PV exclusive, so it is needed to give a PV exclusive range an amount allowed from the grid: that amount is written while such a range is active, and this value is put back afterwards. Leave empty to never write that setting."
         }
       }
+    },
+    "error": {
+      "wrong_dynamic_switch": "This is the switch that pauses the modulation. Pick \"Dynamic intensity modulation\"."
     }
   },
   "options": {
@@ -85,6 +88,9 @@
           "v2c_contracted_power": "Optional. The power your site may take from the grid, as set in the V2C app. The charger keeps it in the same setting as the \"power deviation\" of PV exclusive, so it is needed to give a PV exclusive range an amount allowed from the grid: that amount is written while such a range is active, and this value is put back afterwards. Leave empty to never write that setting."
         }
       }
+    },
+    "error": {
+      "wrong_dynamic_switch": "This is the switch that pauses the modulation. Pick \"Dynamic intensity modulation\"."
     }
   },
   "selector": {
@@ -126,6 +132,27 @@
       },
       "target_current": {
         "name": "Target current"
+      },
+      "regulated_by": {
+        "name": "Regulated by",
+        "state": {
+          "charger": "Charger",
+          "integration": "Integration",
+          "none": "Nobody"
+        }
+      },
+      "sent_to_charger": {
+        "name": "Sent to charger",
+        "state": {
+          "pv_min": "PV + min power",
+          "pv_only": "PV exclusive",
+          "schedule": "Charger schedule",
+          "fixed_current": "Fixed current",
+          "paused": "Paused"
+        }
+      },
+      "charger_settings": {
+        "name": "Charger settings"
       }
     },
     "switch": {

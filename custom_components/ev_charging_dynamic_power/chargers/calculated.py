@@ -31,6 +31,10 @@ from ..const import (
     MODE_PV_MIN,
     MODE_PV_ONLY,
     MODE_SCHEDULE,
+    REGIME_FIXED,
+    REGIME_PAUSED,
+    REGULATED_BY_INTEGRATION,
+    REGULATED_BY_NONE,
 )
 from ..plan import Segment
 from .base import ChargerAdapter, float_state, power_watts
@@ -118,8 +122,12 @@ class CalculatedAdapter(ChargerAdapter):
         self.wants_charging = False
         self.target_current = 0
         if self._switch:
+            self.regime = REGIME_PAUSED
+            self.sent = {"charging": False}
             await self._set_switch(self._switch, False)
             return
+        self.regime = REGIME_FIXED
+        self.sent = {"current": self._limits()[0]}
         # Without a start/stop switch the best we can do is the minimum.
         if not self._warned_no_switch:
             self._warned_no_switch = True
@@ -134,6 +142,8 @@ class CalculatedAdapter(ChargerAdapter):
         """Charge at ``amps``. Regulated changes are rate limited."""
         self.wants_charging = True
         self.target_current = amps
+        self.regime = REGIME_FIXED
+        self.sent = {"current": amps, "charging": True}
         rate_limited = regulate and self._meter.rate_limited(now)
         if not rate_limited and await self._set_number(self._number, amps):
             self._meter.adjusted(now)
@@ -143,6 +153,12 @@ class CalculatedAdapter(ChargerAdapter):
         now = self._now()
         low, high = self._limits()
         mode = segment.mode
+        # In the PV modes we decide the current, and whether to charge at all.
+        self.regulated_by = (
+            REGULATED_BY_INTEGRATION
+            if mode in (MODE_PV_MIN, MODE_PV_ONLY)
+            else REGULATED_BY_NONE
+        )
 
         if mode == MODE_OFF:
             self._pv_running = False
@@ -159,6 +175,8 @@ class CalculatedAdapter(ChargerAdapter):
             self._pv_running = False
             self.target_current = None
             self.wants_charging = False
+            self.regime = None
+            self.sent = {}
             return
 
         if mode in (MODE_FAST, MODE_GRID_PV):

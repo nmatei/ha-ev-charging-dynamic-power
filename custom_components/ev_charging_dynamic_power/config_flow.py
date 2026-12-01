@@ -17,8 +17,8 @@ from homeassistant.config_entries import (
     OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_NAME
-from homeassistant.core import callback
-from homeassistant.helpers import selector
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er, selector
 
 from .const import (
     CHARGER_AUTO,
@@ -144,6 +144,28 @@ def _clean(schema: vol.Schema, user_input: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _errors(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
+    """Why the form cannot be saved, per field.
+
+    A V2C has two switches with "dynamic" in their name. With the pausing one
+    in place of the modulation one, PV ranges pause the modulation and fast
+    ranges never turn it off.
+    """
+    dynamic = data.get(CONF_DYNAMIC_SWITCH)
+    if not dynamic:
+        return {}
+    entry = er.async_get(hass).async_get(dynamic)
+    key = entry.translation_key if entry else None
+    if (
+        dynamic == data.get(CONF_PAUSE_SWITCH)
+        or key == "pause_dynamic"
+        # Not registered, or no key: the name is all there is to go by.
+        or (not key and "pause_dynamic" in dynamic)
+    ):
+        return {CONF_DYNAMIC_SWITCH: "wrong_dynamic_switch"}
+    return {}
+
+
 def _suggested(values: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in values.items() if v is not None}
     if CONF_PHASES in out:
@@ -207,24 +229,30 @@ class EvChargingConfigFlow(ConfigFlow, domain=DOMAIN):
         charger_type = self._base[CONF_CHARGER_TYPE]
         schema = _entities_schema(charger_type, with_soc=False)
 
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(
-                title=self._name, data={**self._base, **_clean(schema, user_input)}
-            )
-
-        # The charger's own plug sensor wins over the car's: it is local and
-        # immediate, while car data comes from the cloud with a delay.
-        found = {
-            **discover_grid_meter(self.hass),
-            **discover_car(self.hass, self._base[CONF_SOC_ENTITY]),
-            **discover_charger(
-                self.hass, self._base[CONF_CHARGER_ENTITY], charger_type
-            ),
-        }
+            errors = _errors(self.hass, user_input)
+            if not errors:
+                return self.async_create_entry(
+                    title=self._name,
+                    data={**self._base, **_clean(schema, user_input)},
+                )
+            found = user_input
+        else:
+            # The charger's own plug sensor wins over the car's: it is local
+            # and immediate, while car data comes from the cloud with a delay.
+            found = {
+                **discover_grid_meter(self.hass),
+                **discover_car(self.hass, self._base[CONF_SOC_ENTITY]),
+                **discover_charger(
+                    self.hass, self._base[CONF_CHARGER_ENTITY], charger_type
+                ),
+            }
         return self.async_show_form(
             step_id="entities",
             data_schema=self.add_suggested_values_to_schema(schema, _suggested(found)),
             description_placeholders={"charger_type": charger_type},
+            errors=errors,
         )
 
 
@@ -239,12 +267,17 @@ class EvChargingOptionsFlow(OptionsFlowWithReload):
         )
         schema = _entities_schema(current[CONF_CHARGER_TYPE], with_soc=True)
 
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(data=_clean(schema, user_input))
+            errors = _errors(self.hass, user_input)
+            if not errors:
+                return self.async_create_entry(data=_clean(schema, user_input))
+            current = user_input
 
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
                 schema, _suggested(current)
             ),
+            errors=errors,
         )

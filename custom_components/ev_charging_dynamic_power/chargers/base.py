@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 import logging
 from typing import Any
 
@@ -56,6 +57,8 @@ class ChargerAdapter(ABC):
 
     # Whether the charger has a schedule of its own to hand control back to.
     supports_schedule = False
+    # Config keys of the entities and settings this adapter works with.
+    _setting_keys: tuple[str, ...] = ()
 
     def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
         self.hass = hass
@@ -63,6 +66,13 @@ class ChargerAdapter(ABC):
         self.target_current: float | None = None
         self.wants_charging = False
         self.last_error: str | None = None
+        # For the diagnostic sensors: who follows the surplus, what the
+        # charger was last told, and what it last said about itself.
+        self.regulated_by: str | None = None
+        self.regime: str | None = None
+        self.sent: dict[str, Any] = {}
+        self.reported: dict[str, Any] = {}
+        self.reported_at: datetime | None = None
 
     @property
     @abstractmethod
@@ -87,6 +97,11 @@ class ChargerAdapter(ABC):
     def grid_allowance_modes(self) -> list[str]:
         """Modes in which this charger can honour a segment's grid allowance."""
         return []
+
+    @property
+    def settings_in_use(self) -> dict[str, Any]:
+        """The entities and settings we drive the charger with."""
+        return {key: self.config.get(key) for key in self._setting_keys}
 
     @property
     def _owned_entities(self) -> list[str]:
@@ -149,6 +164,9 @@ class ChargerAdapter(ABC):
         """Forget regulation state (car unplugged or instance disabled)."""
         self.target_current = None
         self.wants_charging = False
+        self.regulated_by = None
+        self.regime = None
+        self.sent = {}
 
     async def _apply_charge_mode(self, segment: Segment) -> str | None:
         """Set the charger's charge-mode select if the segment asks for one.

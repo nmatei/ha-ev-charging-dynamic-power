@@ -48,6 +48,9 @@
           "v2c_contracted_power": "Opțional. Puterea pe care o poți lua din rețea, cum e setată în aplicația V2C. Stația o ține în aceeași setare ca „deviația de putere” din PV exclusiv, deci e necesară pentru a da unui interval PV exclusiv o valoare permisă din rețea: acea valoare se scrie cât timp intervalul e activ, iar aceasta se pune înapoi după. Lasă gol ca setarea să nu fie scrisă niciodată."
         }
       }
+    },
+    "error": {
+      "wrong_dynamic_switch": "Acesta este comutatorul care pune modularea pe pauză. Alege „Dynamic intensity modulation”."
     }
   },
   "options": {
@@ -85,6 +88,9 @@
           "v2c_contracted_power": "Opțional. Puterea pe care o poți lua din rețea, cum e setată în aplicația V2C. Stația o ține în aceeași setare ca „deviația de putere” din PV exclusiv, deci e necesară pentru a da unui interval PV exclusiv o valoare permisă din rețea: acea valoare se scrie cât timp intervalul e activ, iar aceasta se pune înapoi după. Lasă gol ca setarea să nu fie scrisă niciodată."
         }
       }
+    },
+    "error": {
+      "wrong_dynamic_switch": "Acesta este comutatorul care pune modularea pe pauză. Alege „Dynamic intensity modulation”."
     }
   },
   "selector": {
@@ -126,6 +132,27 @@
       },
       "target_current": {
         "name": "Curent țintă"
+      },
+      "regulated_by": {
+        "name": "Reglat de",
+        "state": {
+          "charger": "Stație",
+          "integration": "Integrare",
+          "none": "Nimeni"
+        }
+      },
+      "sent_to_charger": {
+        "name": "Trimis către stație",
+        "state": {
+          "pv_min": "PV + putere min",
+          "pv_only": "PV exclusiv",
+          "schedule": "Programul stației",
+          "fixed_current": "Curent fix",
+          "paused": "Pauză"
+        }
+      },
+      "charger_settings": {
+        "name": "Setările stației"
       }
     },
     "switch": {

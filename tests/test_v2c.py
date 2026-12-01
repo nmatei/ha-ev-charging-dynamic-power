@@ -478,3 +478,109 @@ async def test_pv_min_without_an_allowance_is_left_to_the_charger(
     assert hass.states.get(DYNAMIC).state == "on"
     assert calls.for_entity(INTENSITY) == []
     assert hass.states.get("sensor.car_target_current").state == "unknown"
+
+
+REGULATED_BY = "sensor.car_regulated_by"
+SENT = "sensor.car_sent_to_charger"
+SETTINGS = "sensor.car_charger_settings"
+
+
+async def test_sensors_say_the_charger_regulates_pv_min_without_an_allowance(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2)
+    charger_states(hass, 45)
+    await setup_entry(hass, CONFIG)
+    assert hass.states.get(REGULATED_BY).state == "charger"
+    sent = hass.states.get(SENT)
+    assert sent.state == "pv_min"
+    assert sent.attributes["dynamic_power_mode"] == 2
+    assert sent.attributes["settings_confirmed"] is True
+    assert sent.attributes["dynamic_modulation"] is True
+    assert sent.attributes["min_intensity"] == 8
+    assert sent.attributes["paused"] is False
+
+    # Fast: a fixed current, nobody follows the surplus.
+    await soc_to(hass, 20)
+    assert hass.states.get(REGULATED_BY).state == "none"
+    sent = hass.states.get(SENT)
+    assert sent.state == "fixed_current"
+    assert sent.attributes["dynamic_modulation"] is False
+    assert sent.attributes["intensity"] == 32
+
+    await soc_to(hass, 95)
+    assert hass.states.get(SENT).state == "paused"
+
+    # Unplugged: nothing is being sent.
+    hass.states.async_set(PLUG, "off")
+    await hass.async_block_till_done()
+    assert hass.states.get(REGULATED_BY).state == "unknown"
+    assert hass.states.get(SENT).state == "unknown"
+
+
+async def test_sensors_say_we_regulate_pv_min_with_an_allowance(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    plan = [{"to": 100, "mode": "pv_min", "min_current": 8, "grid_allowance": 150}]
+    step = await regulated_rig(hass, aioclient_mock, plan)
+    for _ in range(6):
+        await step(-2200)
+    assert hass.states.get(REGULATED_BY).state == "integration"
+    sent = hass.states.get(SENT)
+    assert sent.state == "fixed_current"
+    assert sent.attributes["dynamic_modulation"] is False
+    assert sent.attributes["intensity"] == 10
+
+
+async def test_sent_to_charger_shows_the_raw_mode_when_swapped(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 0)
+    charger_states(hass, 45)
+    await setup_entry(hass, {**CONFIG, "v2c_swap_pv_modes": True})
+    sent = hass.states.get(SENT)
+    assert sent.state == "pv_min"
+    assert sent.attributes["dynamic_power_mode"] == 3
+    assert hass.states.get(SETTINGS).attributes["v2c_swap_pv_modes"] is True
+
+
+async def test_charger_settings_carry_what_the_charger_answered(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    aioclient_mock.get(
+        f"http://{HOST}/RealTimeData",
+        json={
+            "DynamicPowerMode": 2,
+            "PauseDynamic": 1,
+            "Dynamic": 1,
+            "MinIntensity": 6,
+            "ChargeEnergy": 4.38,
+        },
+    )
+    charger_states(hass, 45)
+    await setup_entry(hass, CONFIG)
+    settings = hass.states.get(SETTINGS)
+    assert settings.state not in ("unknown", "unavailable")
+    attrs = settings.attributes
+    assert attrs["DynamicPowerMode"] == 2
+    assert attrs["PauseDynamic"] == 1
+    assert attrs["MinIntensity"] == 6
+    # Measurements are not settings.
+    assert "ChargeEnergy" not in attrs
+    # The entities we drive the charger with, and where it was found.
+    assert attrs["dynamic_switch"] == DYNAMIC
+    assert attrs["pause_switch"] == PAUSE
+    assert attrs["host"] == HOST
+    assert attrs["max_current"] == 32
+
+
+async def test_unreachable_charger_is_shown_as_not_confirmed(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    aioclient_mock.get(f"http://{HOST}/RealTimeData", exc=TimeoutError())
+    charger_states(hass, 45)
+    await setup_entry(hass, CONFIG)
+    sent = hass.states.get(SENT)
+    assert sent.attributes["dynamic_power_mode"] == 2
+    assert sent.attributes["settings_confirmed"] is False
+    assert hass.states.get(SETTINGS).state == "unknown"

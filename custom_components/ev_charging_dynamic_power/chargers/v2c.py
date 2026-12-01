@@ -23,6 +23,7 @@ import aiohttp
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from ..const import (
     CONF_CHARGE_MODE_SELECT,
@@ -47,6 +48,11 @@ from ..const import (
     MODE_PV_MIN,
     MODE_PV_ONLY,
     MODE_SCHEDULE,
+    REGIME_FIXED,
+    REGIME_PAUSED,
+    REGULATED_BY_CHARGER,
+    REGULATED_BY_INTEGRATION,
+    REGULATED_BY_NONE,
     V2C_MODE_PV_MIN,
     V2C_MODE_PV_ONLY,
     V2C_MODE_SCHEDULE,
@@ -72,12 +78,34 @@ CHARGE_MODE_PHASES = {"monophasic": 1, "threephasic": 3}
 # charger) in every other mode.
 POWER_MODE = "DynamicPowerMode"
 CONTRACTED_POWER = "ContractedPower"
+# What the diagnostic sensor shows of the charger's RealTimeData.
+REPORTED_FIELDS = (
+    "FirmwareVersion",
+    POWER_MODE,
+    CONTRACTED_POWER,
+    "Dynamic",
+    "PauseDynamic",
+    "MinIntensity",
+    "MaxIntensity",
+    "Paused",
+)
 
 
 class V2CAdapter(ChargerAdapter):
     """Native-regulation adapter for V2C Trydan."""
 
     supports_schedule = True
+    _setting_keys = (
+        CONF_DYNAMIC_SWITCH,
+        CONF_PAUSE_SWITCH,
+        CONF_INTENSITY_NUMBER,
+        CONF_MIN_INTENSITY_NUMBER,
+        CONF_CHARGE_MODE_SELECT,
+        CONF_CHARGER_POWER_ENTITY,
+        CONF_GRID_POWER_ENTITY,
+        CONF_V2C_SWAP_PV_MODES,
+        CONF_CONTRACTED_POWER,
+    )
 
     def __init__(self, hass: HomeAssistant, config: dict[str, Any]) -> None:
         super().__init__(hass, config)
@@ -121,6 +149,10 @@ class V2CAdapter(ChargerAdapter):
     def reset(self) -> None:
         super().reset()
         self._meter.clear()
+
+    @property
+    def settings_in_use(self) -> dict[str, Any]:
+        return {**super().settings_in_use, "host": self._host}
 
     @property
     def _contracted_power(self) -> int | None:
@@ -257,31 +289,55 @@ class V2CAdapter(ChargerAdapter):
         if mode == MODE_OFF:
             self.target_current = 0
             self.last_error = None
+            self.regulated_by = REGULATED_BY_NONE
+            self.regime = REGIME_PAUSED
+            self.sent = {"paused": True}
             await self._set_switch(self._pause, True)
             return
 
         error = await self._apply_charge_mode(segment)
-        await self._ensure_settings(self._wanted_settings(segment))
+        wanted = self._wanted_settings(segment)
+        await self._ensure_settings(wanted)
+        sent: dict[str, Any] = {"paused": False}
+        if segment.charge_mode and self.config.get(CONF_CHARGE_MODE_SELECT):
+            sent["charge_mode"] = segment.charge_mode
+        if self._host and wanted:
+            if POWER_MODE in wanted:
+                sent["dynamic_power_mode"] = wanted[POWER_MODE]
+            if CONTRACTED_POWER in wanted:
+                sent["contracted_power"] = wanted[CONTRACTED_POWER]
+            # False until the charger has been seen holding these values.
+            sent["settings_confirmed"] = self._confirmed == wanted
 
         if mode in (MODE_FAST, MODE_GRID_PV):
             amps = self._max_current()
             if segment.current:
                 amps = min(amps, float(segment.current))
             self.target_current = amps
+            self.regulated_by = REGULATED_BY_NONE
+            self.regime = REGIME_FIXED
+            sent.update(dynamic_modulation=False, intensity=amps)
             await self._set_switch(self._dynamic, False)
             await self._set_number(self._intensity, amps)
         elif self._regulated(segment):
             error = error or await self._regulate(segment)
+            self.regulated_by = REGULATED_BY_INTEGRATION
+            self.regime = REGIME_FIXED
+            sent.update(dynamic_modulation=False, intensity=self.target_current)
         else:
             # PV modes: the charger modulates between its min and max.
             # Schedule: it follows the profiles set up in its own app.
             self.target_current = None
+            self.regulated_by = REGULATED_BY_CHARGER
+            self.regime = mode
+            sent["dynamic_modulation"] = True
             if mode == MODE_PV_MIN:
-                await self._set_number(
-                    self._min_intensity, float(segment.min_current or MIN_CURRENT)
-                )
+                floor = float(segment.min_current or MIN_CURRENT)
+                sent["min_intensity"] = floor
+                await self._set_number(self._min_intensity, floor)
             await self._set_switch(self._dynamic, True)
 
+        self.sent = sent
         await self._set_switch(self._pause, False)
         self.last_error = error or self._power_mode_error
 
@@ -321,7 +377,15 @@ class V2CAdapter(ChargerAdapter):
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             _LOGGER.debug("V2C RealTimeData not read from %s: %s", host, err)
             return {}
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}
+        self._report(data)
+        return data
+
+    def _report(self, data: dict[str, Any]) -> None:
+        """Keep what the charger said about itself, for the diagnostic sensor."""
+        self.reported = {key: data[key] for key in REPORTED_FIELDS if key in data}
+        self.reported_at = dt_util.utcnow()
 
     async def _ensure_settings(self, wanted: dict[str, int]) -> None:
         """Make sure the charger's local API fields have the ``wanted`` values.
@@ -348,10 +412,13 @@ class V2CAdapter(ChargerAdapter):
             )
             resp.raise_for_status()
             data = await resp.json(content_type=None)
+            self._report(data)
+            written = False
             for field, value in wanted.items():
                 current = data.get(field)
                 if current == value:
                     continue
+                written = True
                 _LOGGER.debug("V2C %s %s -> %s", field, current, value)
                 resp = await session.get(
                     f"http://{host}/write/{field}={value}", timeout=HTTP_TIMEOUT
@@ -371,3 +438,6 @@ class V2CAdapter(ChargerAdapter):
         self._confirmed = dict(wanted)
         self._confirmed_at = now
         self._power_mode_error = None
+        if written:
+            # Show what the charger holds now, not what it held before.
+            await self._read_settings()

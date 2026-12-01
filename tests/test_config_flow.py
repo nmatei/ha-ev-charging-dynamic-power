@@ -383,3 +383,59 @@ async def test_v2c_address_is_found_without_asking(
     await hass.async_block_till_done()
     written = [str(url) for _, url, *_ in aioclient_mock.mock_calls if "/write/" in str(url)]
     assert written == ["http://192.168.68.200/write/DynamicPowerMode=2"]
+
+
+async def test_form_refuses_the_pause_dynamic_switch_as_dynamic_switch(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    # The entry created at the end finds the charger's address and reads it.
+    aioclient_mock.get(
+        "http://192.168.68.121/RealTimeData", json={"DynamicPowerMode": 2}
+    )
+    add_volvo(hass)
+    add_v2c(hass)
+    hass.states.async_set("sensor.volvo_xc40_battery", "50")
+    p = "evse_192_168_68_121"
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            "name": "Volvo on V2C",
+            "soc_entity": "sensor.volvo_xc40_battery",
+            "charger_entity": f"switch.{p}_pause_session",
+            "charger_type": "auto",
+        },
+    )
+    entities = {
+        "dynamic_switch": f"switch.{p}_pause_dynamic_control_modulation",
+        "pause_switch": f"switch.{p}_pause_session",
+        "intensity_number": f"number.{p}_intensity",
+        "min_intensity_number": f"number.{p}_min_intensity",
+    }
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], entities)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"dynamic_switch": "wrong_dynamic_switch"}
+
+    # The same switch for both jobs is wrong too.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**entities, "dynamic_switch": entities["pause_switch"]}
+    )
+    assert result["errors"] == {"dynamic_switch": "wrong_dynamic_switch"}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {**entities, "dynamic_switch": f"switch.{p}_dynamic_intensity_modulation"},
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    # The options form checks it as well, and keeps what was saved.
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"soc_entity": "sensor.volvo_xc40_battery", **entities}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"dynamic_switch": "wrong_dynamic_switch"}
+    assert entry.data["dynamic_switch"] == f"switch.{p}_dynamic_intensity_modulation"

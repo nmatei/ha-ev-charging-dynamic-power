@@ -89,6 +89,17 @@ V2C_MODE_SCHEDULE = 0  # "timed power": the profiles set up in the V2C app
 V2C_MODE_PV_MIN = 2
 V2C_MODE_PV_ONLY = 3
 
+# Who follows the solar surplus, for the diagnostic sensor.
+REGULATED_BY_CHARGER = "charger"
+REGULATED_BY_INTEGRATION = "integration"
+REGULATED_BY_NONE = "none"  # fixed current, or not charging
+REGULATORS = [REGULATED_BY_CHARGER, REGULATED_BY_INTEGRATION, REGULATED_BY_NONE]
+# What the charger was last told to do. A fixed current is also what it gets
+# while we regulate; the charger's own PV modes and schedule keep their names.
+REGIME_FIXED = "fixed_current"
+REGIME_PAUSED = "paused"
+REGIMES = [MODE_PV_MIN, MODE_PV_ONLY, MODE_SCHEDULE, REGIME_FIXED, REGIME_PAUSED]
+
 # What the charger is running on, for the card's power badge.
 SOURCE_SOLAR = "solar"
 SOURCE_GRID = "grid"

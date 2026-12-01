@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 import voluptuous as vol
@@ -12,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfElectricCurrent
+from homeassistant.const import EntityCategory, UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -28,6 +29,8 @@ from .const import (
     CONF_SOC_ENTITY,
     DOMAIN,
     MODES,
+    REGIMES,
+    REGULATORS,
     SERVICE_ADD_PROFILE,
     SERVICE_REMOVE_PROFILE,
     SERVICE_RENAME_PROFILE,
@@ -44,9 +47,15 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     controller: ChargingController = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [ChargingModeSensor(controller), TargetCurrentSensor(controller)]
-    )
+    entities: list[SensorEntity] = [
+        ChargingModeSensor(controller),
+        TargetCurrentSensor(controller),
+        RegulatedBySensor(controller),
+        SentToChargerSensor(controller),
+    ]
+    if controller.adapter.settings_in_use:
+        entities.append(ChargerSettingsSensor(controller))
+    async_add_entities(entities)
 
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
@@ -175,3 +184,65 @@ class TargetCurrentSensor(ControllerEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self.controller.target_current
+
+
+class RegulatedBySensor(ControllerEntity, SensorEntity):
+    """Who follows the solar surplus: the charger, this integration, nobody."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = REGULATORS
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: ChargingController) -> None:
+        super().__init__(controller, "regulated_by")
+
+    @property
+    def native_value(self) -> str | None:
+        return self.controller.adapter.regulated_by
+
+
+class SentToChargerSensor(ControllerEntity, SensorEntity):
+    """What the charger was last told to do; the values are the attributes."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = REGIMES
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: ChargingController) -> None:
+        super().__init__(controller, "sent_to_charger")
+
+    @property
+    def native_value(self) -> str | None:
+        return self.controller.adapter.regime
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(self.controller.adapter.sent)
+
+
+class ChargerSettingsSensor(ControllerEntity, SensorEntity):
+    """When the charger's own settings were last read; they are the attributes.
+
+    Also lists the entities and settings we drive it with, so a wrong one
+    can be spotted without opening the options.
+    """
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: ChargingController) -> None:
+        super().__init__(controller, "charger_settings")
+
+    @property
+    def native_value(self) -> datetime | None:
+        return self.controller.adapter.reported_at
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        adapter = self.controller.adapter
+        return {
+            **adapter.reported,
+            "max_current": adapter.max_current,
+            "phases": adapter.phases,
+            **adapter.settings_in_use,
+        }
