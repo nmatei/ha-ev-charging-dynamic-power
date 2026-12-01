@@ -153,11 +153,28 @@
       },
       "charger_settings": {
         "name": "Setările stației"
+      },
+      "charger_pv_mode": {
+        "name": "Modul PV al stației",
+        "state": {
+          "pv_min": "PV + putere min",
+          "pv_only": "PV exclusiv",
+          "schedule": "Programul stației",
+          "other": "Altul"
+        }
+      },
+      "charger_contracted_power": {
+        "name": "Putere contractată / deviație în stație"
       }
     },
     "switch": {
       "enabled": {
         "name": "Urmează planul de încărcare"
+      }
+    },
+    "binary_sensor": {
+      "settings_mismatch": {
+        "name": "Setările stației neconfirmate"
       }
     }
   },

@@ -84,6 +84,7 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
   - cine face modularea intensității: stația, integrarea sau nimeni
   - ce regim am trimis spre stație și cu ce valori (ex.: intensitatea pe care o trimitem când modulează integrarea, intensitatea minimă, modul PV scris în stație)
   - ce setări am citit de la stație (ex.: modul PV, puterea contractată, intensitatea minimă și maximă, pauza modulării) și ce entități și opțiuni folosește integrarea
+- valorile cele mai importante le vreau ca senzori separați, nu doar ca atribute, ca să le văd ușor: modul PV în care e stația, puterea contractată / deviația din stație și dacă stația a preluat ce i-am trimis
 - scop: când stația nu face ce cere planul (ex.: pe „PV + min” se oprește când pornește un consumator mare), să văd imediat de unde vine diferența
 - formularul de configurare nu mă lasă să aleg din greșeală comutatorul „Pause dynamic control modulation” în locul lui „Dynamic intensity modulation”
 

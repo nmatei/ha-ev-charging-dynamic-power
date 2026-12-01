@@ -53,6 +53,7 @@ from ..const import (
     REGULATED_BY_CHARGER,
     REGULATED_BY_INTEGRATION,
     REGULATED_BY_NONE,
+    REPORTED_MODE_OTHER,
     V2C_MODE_PV_MIN,
     V2C_MODE_PV_ONLY,
     V2C_MODE_SCHEDULE,
@@ -153,6 +154,21 @@ class V2CAdapter(ChargerAdapter):
     @property
     def settings_in_use(self) -> dict[str, Any]:
         return {**super().settings_in_use, "host": self._host}
+
+    @property
+    def reported_mode(self) -> str | None:
+        value = self.reported.get(POWER_MODE)
+        if value is None:
+            return None
+        for mode in (MODE_SCHEDULE, MODE_PV_MIN, MODE_PV_ONLY):
+            if self._power_mode_value(mode) == value:
+                return mode
+        return REPORTED_MODE_OTHER
+
+    @property
+    def reported_contracted_power(self) -> float | None:
+        value = self.reported.get(CONTRACTED_POWER)
+        return float(value) if isinstance(value, (int, float)) else None
 
     @property
     def _contracted_power(self) -> int | None:

@@ -99,6 +99,22 @@ class ChargerAdapter(ABC):
         return []
 
     @property
+    def reported_mode(self) -> str | None:
+        """The PV mode the charger says it is in. None when it has none."""
+        return None
+
+    @property
+    def reported_contracted_power(self) -> float | None:
+        """The charger's contracted power / deviation field, in watts."""
+        return None
+
+    @property
+    def settings_mismatch(self) -> bool | None:
+        """Whether the charger failed to take what we sent. None: nothing sent."""
+        confirmed = self.sent.get("settings_confirmed")
+        return None if confirmed is None else not confirmed
+
+    @property
     def settings_in_use(self) -> dict[str, Any]:
         """The entities and settings we drive the charger with."""
         return {key: self.config.get(key) for key in self._setting_keys}

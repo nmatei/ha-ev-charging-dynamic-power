@@ -584,3 +584,38 @@ async def test_unreachable_charger_is_shown_as_not_confirmed(
     assert sent.attributes["dynamic_power_mode"] == 2
     assert sent.attributes["settings_confirmed"] is False
     assert hass.states.get(SETTINGS).state == "unknown"
+
+
+async def test_the_chargers_own_mode_and_power_field_have_their_own_sensors(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    # The charger sits in PV exclusive and refuses to leave it.
+    aioclient_mock.get(
+        f"http://{HOST}/RealTimeData",
+        json={"DynamicPowerMode": 3, "ContractedPower": 25000},
+    )
+    aioclient_mock.get(f"http://{HOST}/write/DynamicPowerMode=2", text="ERROR")
+    charger_states(hass, 45)
+    await setup_entry(hass, CONFIG)
+    assert hass.states.get(SENT).state == "pv_min"
+    assert hass.states.get("sensor.car_charger_pv_mode").state == "pv_only"
+    power = hass.states.get("sensor.car_charger_contracted_power_deviation")
+    assert power.state == "25000.0"
+    mismatch = "binary_sensor.car_charger_settings_not_confirmed"
+    assert hass.states.get(mismatch).state == "on"
+
+
+async def test_settings_are_confirmed_once_the_charger_holds_them(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2)
+    charger_states(hass, 45)
+    await setup_entry(hass, CONFIG)
+    assert hass.states.get("sensor.car_charger_pv_mode").state == "pv_min"
+    mismatch = "binary_sensor.car_charger_settings_not_confirmed"
+    assert hass.states.get(mismatch).state == "off"
+    # A mode we never select, e.g. set from the V2C app.
+    controller = next(iter(hass.data[DOMAIN].values()))
+    controller.adapter.reported = {"DynamicPowerMode": 5}
+    await controller.async_evaluate()
+    assert hass.states.get("sensor.car_charger_pv_mode").state == "other"

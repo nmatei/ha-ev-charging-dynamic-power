@@ -153,11 +153,28 @@
       },
       "charger_settings": {
         "name": "Charger settings"
+      },
+      "charger_pv_mode": {
+        "name": "Charger PV mode",
+        "state": {
+          "pv_min": "PV + min power",
+          "pv_only": "PV exclusive",
+          "schedule": "Charger schedule",
+          "other": "Other"
+        }
+      },
+      "charger_contracted_power": {
+        "name": "Charger contracted power / deviation"
       }
     },
     "switch": {
       "enabled": {
         "name": "Follow charging plan"
+      }
+    },
+    "binary_sensor": {
+      "settings_mismatch": {
+        "name": "Charger settings not confirmed"
       }
     }
   },

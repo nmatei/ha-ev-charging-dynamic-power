@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory, UnitOfElectricCurrent
+from homeassistant.const import EntityCategory, UnitOfElectricCurrent, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -31,6 +31,7 @@ from .const import (
     MODES,
     REGIMES,
     REGULATORS,
+    REPORTED_MODES,
     SERVICE_ADD_PROFILE,
     SERVICE_REMOVE_PROFILE,
     SERVICE_RENAME_PROFILE,
@@ -54,7 +55,11 @@ async def async_setup_entry(
         SentToChargerSensor(controller),
     ]
     if controller.adapter.settings_in_use:
-        entities.append(ChargerSettingsSensor(controller))
+        entities += [
+            ChargerSettingsSensor(controller),
+            ChargerPvModeSensor(controller),
+            ChargerContractedPowerSensor(controller),
+        ]
     async_add_entities(entities)
 
     platform = entity_platform.async_get_current_platform()
@@ -246,3 +251,33 @@ class ChargerSettingsSensor(ControllerEntity, SensorEntity):
             "phases": adapter.phases,
             **adapter.settings_in_use,
         }
+
+
+class ChargerPvModeSensor(ControllerEntity, SensorEntity):
+    """The PV mode the charger says it is in, to hold against what was sent."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = REPORTED_MODES
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: ChargingController) -> None:
+        super().__init__(controller, "charger_pv_mode")
+
+    @property
+    def native_value(self) -> str | None:
+        return self.controller.adapter.reported_mode
+
+
+class ChargerContractedPowerSensor(ControllerEntity, SensorEntity):
+    """The charger's contracted power field: the deviation in PV exclusive."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, controller: ChargingController) -> None:
+        super().__init__(controller, "charger_contracted_power")
+
+    @property
+    def native_value(self) -> float | None:
+        return self.controller.adapter.reported_contracted_power

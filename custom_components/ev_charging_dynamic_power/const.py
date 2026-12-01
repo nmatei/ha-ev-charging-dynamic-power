@@ -5,7 +5,7 @@ from __future__ import annotations
 DOMAIN = "ev_charging_dynamic_power"
 VERSION = "0.4.0"
 
-PLATFORMS = ["select", "sensor", "switch"]
+PLATFORMS = ["binary_sensor", "select", "sensor", "switch"]
 
 # --- config entry keys -------------------------------------------------------
 CONF_SOC_ENTITY = "soc_entity"
@@ -99,6 +99,9 @@ REGULATORS = [REGULATED_BY_CHARGER, REGULATED_BY_INTEGRATION, REGULATED_BY_NONE]
 REGIME_FIXED = "fixed_current"
 REGIME_PAUSED = "paused"
 REGIMES = [MODE_PV_MIN, MODE_PV_ONLY, MODE_SCHEDULE, REGIME_FIXED, REGIME_PAUSED]
+# The charger's own PV mode as it reports it; "other" is one we never select.
+REPORTED_MODE_OTHER = "other"
+REPORTED_MODES = [MODE_PV_MIN, MODE_PV_ONLY, MODE_SCHEDULE, REPORTED_MODE_OTHER]
 
 # What the charger is running on, for the card's power badge.
 SOURCE_SOLAR = "solar"
