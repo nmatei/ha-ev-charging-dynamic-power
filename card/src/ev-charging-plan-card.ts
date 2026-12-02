@@ -80,9 +80,12 @@ type Ask = 'duration' | 'add' | 'rename' | 'delete' | null;
 /**
  * Row (0 or 1) of the drag thumb under each limit. Thumbs are wider than a
  * narrow range, so limits closer than this alternate between two rows.
+ * Each value is the thumb's 33 px as a share of the narrowest bar of its
+ * tier, so limits 10 % apart share a row on a bar of 330 px or more.
  */
-const THUMB_CLEARANCE = 9; // battery %, on a bar of desktop width
-const THUMB_CLEARANCE_NARROW = 14; // on a phone-width bar
+const THUMB_CLEARANCE = 8; // battery %, on a bar wider than 420 px
+const THUMB_CLEARANCE_NARROW = 10; // on a bar of 330–420 px
+const THUMB_CLEARANCE_XS = 13; // on a bar under 330 px
 function thumbRows(plan: Segment[], clearance: number): number[] {
   const rows: number[] = [];
   for (let i = 0; i < plan.length - 1; i++) {
@@ -472,6 +475,7 @@ class EvChargingPlanCard extends LitElement {
     const t = this._t;
     const rows = thumbRows(plan, THUMB_CLEARANCE);
     const narrowRows = thumbRows(plan, THUMB_CLEARANCE_NARROW);
+    const xsRows = thumbRows(plan, THUMB_CLEARANCE_XS);
     return html`
         <div class="bar-wrap">
           ${hasSoc
@@ -514,7 +518,7 @@ class EvChargingPlanCard extends LitElement {
               (segment, index) => html`<div
                 class="handle ${this._dragging === index ? 'dragging' : ''} ${rows[index] ? 'low' : ''} ${narrowRows[index]
                   ? 'low-n'
-                  : ''}"
+                  : ''} ${xsRows[index] ? 'low-xs' : ''}"
                 style="left:${segment.to}%"
                 role="slider"
                 tabindex="0"
@@ -534,7 +538,9 @@ class EvChargingPlanCard extends LitElement {
               </div>`,
             )}
           </div>
-          <div class="axis ${rows.includes(1) ? 'two-rows' : ''} ${narrowRows.includes(1) ? 'two-rows-n' : ''}">
+          <div class="axis ${rows.includes(1) ? 'two-rows' : ''} ${narrowRows.includes(1) ? 'two-rows-n' : ''} ${xsRows.includes(1)
+            ? 'two-rows-xs'
+            : ''}">
             ${[0, 25, 50, 75, 100].map(
               (tick) => html`<span style="left:${tick}%">${tick}</span>`,
             )}
@@ -1200,8 +1206,8 @@ class EvChargingPlanCard extends LitElement {
     .thumb {
       position: absolute;
       top: calc(100% + 2px);
-      left: -19px;
-      width: 38px;
+      left: -16.5px;
+      width: 33px;
       height: 26px;
       display: grid;
       place-items: center;
@@ -1288,6 +1294,14 @@ class EvChargingPlanCard extends LitElement {
       .handle.low-n .grip { bottom: -30px; }
       .axis.two-rows { margin-top: 36px; }
       .axis.two-rows-n { margin-top: 64px; }
+    }
+    @container bar (max-width: 329px) {
+      .handle.low-n .thumb { top: calc(100% + 2px); }
+      .handle.low-n .grip { bottom: 0; }
+      .handle.low-xs .thumb { top: calc(100% + 30px); }
+      .handle.low-xs .grip { bottom: -30px; }
+      .axis.two-rows-n { margin-top: 36px; }
+      .axis.two-rows-xs { margin-top: 64px; }
     }
     .axis span { position: absolute; transform: translateX(-50%); }
     .axis span:first-child { transform: none; }

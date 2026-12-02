@@ -95,6 +95,7 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - la „Activate … for”: „Until I change it” arată diferit de butoanele cu ore (el e „pentru totdeauna”); „Until I change it” și „Cancel” stau pe primul rând, cu „Cancel” mereu la dreapta și cu borderul lui obișnuit, iar orele pe rândul de dedesubt
 - butoanele cu ore sunt 1, 2, 3, 6, 12 și 24 h, rotunde, ca niște ceasuri: peste borderul gri, partea parcursă e colorată cu albastrul lui „Until I change it”, pornind de la ora 12 (1 h = 1/12 din cerc, 6 h = jumătate, 12 h = tot cercul); 24 h arată diferit de celelalte
 - lângă „Split” și „Delete range” vreau și un buton „Close”, ca să pot închide ușor și după ce am dat scroll
+- bulinele cu procente de sub limite sunt cu 5 px mai înguste, ca două limite la 10 % una de alta să încapă alături, fără ca una să coboare, și pe un ecran mai mic
 
 # TODO
 
