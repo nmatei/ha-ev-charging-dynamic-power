@@ -120,6 +120,8 @@ class ChargingModeSensor(ControllerEntity, SensorEntity):
             "segment_from": None,
             "segment_to": None,
             "battery_level": controller.soc,
+            # True while battery_level is the last value read, not a live one.
+            "battery_stale": controller.soc_stale,
             "battery_entity": controller.config[CONF_SOC_ENTITY],
             "target_current": controller.target_current,
             "last_error": controller.adapter.last_error,

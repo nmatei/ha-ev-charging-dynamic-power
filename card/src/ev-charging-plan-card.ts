@@ -14,6 +14,7 @@ import {
   fastLimit,
   hasHours,
   moveBoundary,
+  pvMinLabel,
   samePlan,
   segmentFrom,
   setChargeMode,
@@ -403,9 +404,12 @@ class EvChargingPlanCard extends LitElement {
       ? nextStart
         ? fill(t.scheduled_at, { time: nextStart })
         : t.outside_hours
-      : (MODES as string[]).includes(state)
-        ? t.mode[state as Mode]
-        : (t.status[state] ?? state);
+      : state === 'pv_min'
+        ? // The plan being followed, which is not the profile on screen when another tab is open.
+          pvMinLabel((entity.attributes.plan as Segment[])[entity.attributes.active_segment as number])
+        : (MODES as string[]).includes(state)
+          ? t.mode[state as Mode]
+          : (t.status[state] ?? state);
     const selected = this._selected !== null && this._selected < plan.length ? this._selected : null;
     const power = this._chargerPower();
     const sourceLabel =
@@ -425,7 +429,7 @@ class EvChargingPlanCard extends LitElement {
                 <ha-icon icon="mdi:ev-station"></ha-icon>${power}
               </div>`
             : nothing}
-          <div class="status" data-mode=${state}>
+          <div class="status" data-mode=${state} title=${state === 'pv_min' ? t.mode.pv_min : ''}>
             ${outsideHours
               ? html`<ha-icon icon="mdi:clock-outline"></ha-icon>`
               : (MODES as string[]).includes(state)
@@ -442,7 +446,7 @@ class EvChargingPlanCard extends LitElement {
               <span>${t.disabled_help}</span>
             </div>
             ${this._renderTools(null)}`
-          : this._renderBar(plan, selected, active, hasSoc, soc)}
+          : this._renderBar(plan, selected, active, hasSoc, soc, entity.attributes.battery_stale === true)}
         ${this._error ? html`<div class="error" role="alert">${this._error}</div>` : nothing}
         ${this._dirty
           ? html`<div class="footer">
@@ -463,6 +467,7 @@ class EvChargingPlanCard extends LitElement {
     active: number | null,
     hasSoc: boolean,
     soc: number,
+    stale: boolean,
   ): TemplateResult {
     const t = this._t;
     const rows = thumbRows(plan, THUMB_CLEARANCE);
@@ -470,8 +475,10 @@ class EvChargingPlanCard extends LitElement {
     return html`
         <div class="bar-wrap">
           ${hasSoc
-            ? html`<div class="soc" style="left:${Math.min(100, Math.max(0, soc))}%">
-                <span class="soc-label">${t.battery} ${Math.round(soc)}%</span>
+            ? html`<div class="soc ${stale ? 'stale' : ''}" style="left:${Math.min(100, Math.max(0, soc))}%">
+                <span class="soc-label" title=${stale ? t.battery_stale : ''}
+                  >${t.battery} ${Math.round(soc)}%</span
+                >
               </div>`
             : nothing}
           <div class="bar">
@@ -675,21 +682,29 @@ class EvChargingPlanCard extends LitElement {
     const t = this._t;
     const close = html`<button class="btn slim" @click=${() => (this._ask = null)}>${t.cancel}</button>`;
     if (this._ask === 'duration') {
+      // Three kinds of answer, three looks: no time limit (filled), a number
+      // of hours (outlined, on their own row), and backing out (plain text,
+      // always at the right of the first row).
       return html`<div class="ask">
         <div class="ask-text">
           ${viewed.id === DISABLED ? t.disable_for : fill(t.activate_for, { name: viewed.name })}
         </div>
-        <div class="chips">
-          ${DURATIONS.map(
+        <div class="row">
+          <button class="btn slim primary" ?disabled=${this._busy} @click=${() => this._activate(0)}>
+            <ha-icon icon="mdi:infinity"></ha-icon>${t.forever}
+          </button>
+          <button class="btn slim ghost" @click=${() => (this._ask = null)}>${t.cancel}</button>
+        </div>
+        <div class="chips hours">
+          ${DURATIONS.filter((hours) => hours > 0).map(
             (hours) => html`<button
               class="chip plain"
               ?disabled=${this._busy}
               @click=${() => this._activate(hours)}
             >
-              ${hours ? fill(t.n_hours, { n: hours }) : t.forever}
+              ${fill(t.n_hours, { n: hours })}
             </button>`,
           )}
-          ${close}
         </div>
       </div>`;
     }
@@ -928,6 +943,9 @@ class EvChargingPlanCard extends LitElement {
           </button>
           <button class="btn danger" ?disabled=${plan.length <= 1} @click=${this._delete}>
             <ha-icon icon="mdi:trash-can-outline"></ha-icon>${t.delete}
+          </button>
+          <button class="btn close" @click=${() => (this._selected = null)}>
+            <ha-icon icon="mdi:close"></ha-icon>${t.close}
           </button>
         </div>
       </div>
@@ -1247,6 +1265,11 @@ class EvChargingPlanCard extends LitElement {
       background: var(--primary-text-color);
     }
 
+    /* Last known level, the car's sensor being unavailable: greyed out. */
+    .soc.stale::before { border-top-color: var(--ev-off); }
+    .soc.stale::after { border-bottom-color: var(--ev-off); }
+    .soc.stale .soc-label { pointer-events: auto; color: #fff; background: var(--ev-off); }
+
     .axis {
       position: relative;
       height: 28px;
@@ -1380,6 +1403,8 @@ class EvChargingPlanCard extends LitElement {
     }
     .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
     .actions .btn { flex: 1; justify-content: center; }
+    /* Stays at the right, also when the row wraps on a phone. */
+    .actions .btn.close { flex: none; margin-left: auto; }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -1532,6 +1557,8 @@ class EvChargingPlanCard extends LitElement {
     .ask-text { display: block; margin-bottom: 8px; font-weight: 500; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .btn.slim { padding: 6px 12px; font-size: 0.95em; }
+    .btn.ghost { margin-left: auto; border-color: transparent; color: var(--secondary-text-color); background: transparent; }
+    .chips.hours { margin-top: 8px; }
     .chip.plain { padding: 6px 12px; }
     .chip:disabled { opacity: 0.45; cursor: default; }
     input.text { flex: 1 1 10em; width: auto; min-width: 0; font-weight: 500; font-size: 1em; }

@@ -41,6 +41,13 @@ export const MAX_GRID_ALLOWANCE = 1000;
 const PV_MODES: Mode[] = ['pv_min', 'pv_only'];
 
 export const VOLTAGE = 230;
+/**
+ * A PV + minimum range in a few characters, "6A + PV": the minimum it always
+ * charges at first, then the solar surplus on top.
+ */
+export const pvMinLabel = (segment?: Segment): string =>
+  `${segment?.min_current ?? MIN_CURRENT}A + PV`;
+
 /** Charge-mode options that fix the number of phases; "mixed" leaves it to the charger. */
 const CHARGE_MODE_PHASES: Record<string, number> = { monophasic: 1, threephasic: 3 };
 

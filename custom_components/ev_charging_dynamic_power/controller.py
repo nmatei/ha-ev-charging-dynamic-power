@@ -132,7 +132,10 @@ class ChargingController:
         self.next_start: str | None = None
         self.active_index: int | None = None
         self.status: str = STATUS_WAITING
+        # Last battery level read. Kept while the car's sensor is unavailable
+        # (and across restarts), so the plan goes on with it; soc_stale says so.
         self.soc: float | None = None
+        self.soc_stale = False
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
@@ -148,6 +151,8 @@ class ChargingController:
         if stored:
             self.enabled = bool(stored.get("enabled", True))
             self.snapshot = stored.get("snapshot") or None
+            soc = stored.get("soc")
+            self.soc = float(soc) if isinstance(soc, (int, float)) else None
             self._load_profiles(stored)
 
         if self.enabled and self._charger_in_use():
@@ -250,6 +255,7 @@ class ChargingController:
                 "active": self.active_id,
                 "revert": revert,
                 "snapshot": self.snapshot,
+                "soc": self.soc,
             }
         )
 
@@ -524,8 +530,13 @@ class ChargingController:
 
     async def _evaluate(self) -> None:
         soc = float_state(self.hass, self.config[CONF_SOC_ENTITY])
-        if soc is not None:
+        self.soc_stale = soc is None and self.soc is not None
+        if soc is None:
+            # Car sensor unavailable: go on with the last level it reported.
+            soc = self.soc
+        elif soc != self.soc:
             self.soc = soc
+            await self._save()
 
         if not self.enabled:
             self._idle(STATUS_DISABLED)

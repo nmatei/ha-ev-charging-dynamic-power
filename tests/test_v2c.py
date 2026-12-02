@@ -188,6 +188,64 @@ async def test_unknown_battery_level_keeps_the_current_mode(
     assert calls.log == []
 
 
+async def test_plan_keeps_applying_with_the_last_known_battery_level(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 0)
+    charger_states(hass, 20)
+    await setup_entry(hass, CONFIG)
+    mode = "sensor.car_charging_mode"
+    assert hass.states.get(mode).attributes["battery_stale"] is False
+
+    await soc_to(hass, "unavailable")
+    # A new plan is still applied, for the 20 % read before the sensor went.
+    await set_plan(
+        hass,
+        [{"to": 50, "mode": "grid_pv", "current": 10}, {"to": 100, "mode": "off"}],
+    )
+    state = hass.states.get(mode)
+    assert state.state == "grid_pv"
+    assert state.attributes["battery_level"] == 20
+    assert state.attributes["battery_stale"] is True
+    assert hass.states.get(INTENSITY).state == "10.0"
+    assert hass.states.get(DYNAMIC).state == "off"
+
+    await soc_to(hass, 60)
+    state = hass.states.get(mode)
+    assert state.state == "off"
+    assert state.attributes["battery_stale"] is False
+    assert hass.states.get(PAUSE).state == "on"
+
+
+async def test_last_known_battery_level_survives_a_restart(
+    hass: HomeAssistant, calls: Calls, aioclient_mock, hass_storage
+) -> None:
+    mock_charger(aioclient_mock, 0)
+    charger_states(hass, 20)
+    entry = await setup_entry(hass, CONFIG)
+    assert hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["soc"] == 20
+
+    hass.states.async_set(SOC, "unavailable")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.car_charging_mode")
+    assert state.state == "fast"
+    assert state.attributes["battery_level"] == 20
+    assert state.attributes["battery_stale"] is True
+
+
+async def test_battery_level_never_read_still_waits(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 0)
+    charger_states(hass, "unavailable")
+    await setup_entry(hass, CONFIG)
+    state = hass.states.get("sensor.car_charging_mode")
+    assert state.state == "waiting"
+    assert state.attributes["battery_stale"] is False
+    assert calls.log == []
+
+
 async def test_set_plan_service_applies_and_persists(
     hass: HomeAssistant, calls: Calls, aioclient_mock, hass_storage
 ) -> None:

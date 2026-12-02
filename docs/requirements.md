@@ -88,6 +88,13 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - scop: când stația nu face ce cere planul (ex.: pe „PV + min” se oprește când pornește un consumator mare), să văd imediat de unde vine diferența
 - formularul de configurare nu mă lasă să aleg din greșeală comutatorul „Pause dynamic control modulation” în locul lui „Dynamic intensity modulation”
 
+## senzorul bateriei indisponibil și retușuri pe card
+- când senzorul bateriei mașinii nu răspunde (Unavailable), folosim temporar ultima valoare cunoscută, fără limită de timp și inclusiv după un restart; planul se aplică în continuare cu ea
+- pe card, valoarea veche a bateriei apare cu gri
+- sus în dreapta, pentru „PV + min”, scriem întâi minimul, apoi PV (ex.: „6A + PV”, „8A + PV”), ca să văd dintr-o privire valoarea minimă
+- la „Activate … for”: „Until I change it” arată diferit de butoanele cu ore (el e „pentru totdeauna”), iar cele cu ore diferit de „Cancel”; „Until I change it” și „Cancel” stau pe primul rând, cu „Cancel” mereu la dreapta, iar orele pe rândul de dedesubt
+- lângă „Split” și „Delete range” vreau și un buton „Close”, ca să pot închide ușor și după ce am dat scroll
+
 # TODO
 
 - de verificat acasă, pe stația V2C: câmpul ContractedPower din /RealTimeData (nume, unitate, valoare) pe „PV exclusiv” și pe alt mod, și semnul lui house_power ziua, cu export

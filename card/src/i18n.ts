@@ -14,6 +14,7 @@ interface Strings {
   info_delete: string;
   info_add: string;
   battery: string;
+  battery_stale: string;
   mode_label: string;
   min_current: string;
   grid_allowance: string;
@@ -112,6 +113,7 @@ const en: Strings = {
   info_delete: 'Delete this profile.',
   info_add: 'Add a profile, up to {max}.',
   battery: 'Battery',
+  battery_stale: 'Last known value — the battery sensor is unavailable',
   mode_label: 'Mode',
   min_current: 'Minimum current (A)',
   grid_allowance: 'Allowed from grid (W)',
@@ -212,6 +214,7 @@ const ro: Strings = {
   info_delete: 'Șterge acest profil.',
   info_add: 'Adaugă un profil, cel mult {max}.',
   battery: 'Baterie',
+  battery_stale: 'Ultima valoare cunoscută — senzorul bateriei nu răspunde',
   mode_label: 'Mod',
   min_current: 'Curent minim (A)',
   grid_allowance: 'Permis din rețea (W)',

@@ -6,6 +6,7 @@ import {
   deleteSegment,
   fastLimit,
   moveBoundary,
+  pvMinLabel,
   samePlan,
   setChargeMode,
   setCurrent,
@@ -202,4 +203,11 @@ test('a grid allowance is clamped, cleared by 0, and only kept on modes that tak
   const exclusive = setMode(set, 1, 'pv_only', ['pv_only']);
   assert.equal('grid_allowance' in setMode(exclusive, 1, 'pv_min', ['pv_only'])[1], false);
   assert.equal(samePlan(set, plan()), false);
+});
+
+test('a PV + minimum range reads minimum first, then PV', () => {
+  assert.equal(pvMinLabel({ to: 60, mode: 'pv_min', min_current: 8 }), '8A + PV');
+  // No minimum stored, or no active range known: the lowest the charger takes.
+  assert.equal(pvMinLabel({ to: 60, mode: 'pv_min' }), '6A + PV');
+  assert.equal(pvMinLabel(undefined), '6A + PV');
 });

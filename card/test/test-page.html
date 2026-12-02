@@ -216,6 +216,7 @@
                 revert_at: revert?.at ?? null,
                 active_segment: disabled ? null : active,
                 battery_level: soc,
+                battery_stale: params.has('stale'),
                 charger_power_entity: POWER,
                 power_source: params.get('source'),
                 charge_mode_options: params.has('nomodes') ? [] : ['mixed', 'monophasic', 'threephasic'],

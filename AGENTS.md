@@ -48,7 +48,7 @@ The integration owns no devices. It reads and commands entities of other integra
 
 | Depends on | Used for | Code | If unavailable |
 |---|---|---|---|
-| Car battery sensor (core `volvo`, HACS `mg_saic`, or any) | battery level, plug state; MG also a start-charging switch | `controller.py` | keeps the current mode, changes nothing |
+| Car battery sensor (core `volvo`, HACS `mg_saic`, or any) | battery level, plug state; MG also a start-charging switch | `controller.py` | battery level: the plan goes on with the last level read (stored, so also after a restart; `battery_stale` on the sensor); waits only if none was ever read. Plug state: keeps the current mode, changes nothing |
 | Core `v2c` integration entities | dynamic modulation, pause, intensity, min intensity, charge mode select | `chargers/v2c.py` | command fails, reported in `last_error`, retried next tick |
 | V2C charger local HTTP API (`/RealTimeData`, `/write/DynamicPowerMode=N`, `/write/ContractedPower=N`) | switching PV + minimum / PV exclusive and the PV exclusive deviation, which the `v2c` integration does not expose (open draft: home-assistant/core#176026) | `chargers/v2c.py`; address from `discovery.v2c_host` | warning + `last_error`; entity commands still go out |
 | Core `shelly` entities (TOP AC charger, energy meters) | current limit, start/stop, grid power | `chargers/calculated.py` | PV exclusive stops; PV + minimum falls back to the minimum |
@@ -97,7 +97,7 @@ Observed from history; nothing enforces it.
 - **`frontend` is an `after_dependency`**, not a dependency: the test environment has no `hass_frontend` package. `async_setup` registers the card only when the frontend is loaded.
 - **`node --test` needs a glob** (`"test/*.test.ts"`); a directory argument fails on current Node.
 - **Custom integrations read `translations/en.json`**, there is no `strings.json`.
-- **Checking the card visually.** Serve the repo root (`python3 -m http.server`) and open `card/test/test-page.html`. URL parameters put the card in a state for a headless screenshot: `select=N`, `mode=X`, `tab=N`, `click=<selector>`, `hit=N`, `timed`, `narrow`, `labels`, `width=330`, `theme=light`, `lang=ro`, `soc=N`, `power=N`. Its `ha-icon` and `ha-card` are stand-ins, so icons there are not the real ones.
+- **Checking the card visually.** Serve the repo root (`python3 -m http.server`) and open `card/test/test-page.html`. URL parameters put the card in a state for a headless screenshot: `select=N`, `mode=X`, `tab=N`, `click=<selector>`, `hit=N`, `timed`, `narrow`, `labels`, `width=330`, `theme=light`, `lang=ro`, `soc=N`, `power=N`, `stale`. Its `ha-icon` and `ha-card` are stand-ins, so icons there are not the real ones.
 - **"max n kW" on a fast range is an estimate**: current × 230 V × phases, from the sensor's `max_current` and `phases` attributes (`fastLimit` in `plan.ts`). A range's own `charge_mode` overrides `phases`; unknown phases show amps.
 - **Who regulates on a V2C depends on the range.** PV exclusive and PV + minimum without a grid allowance: the charger. PV + minimum with one: we do (dynamic modulation off, intensity written), through `SurplusMeter` in `chargers/regulator.py`, shared with the calculated adapter. The `ContractedPower` meaning comes from home-assistant/core#176026 and is not confirmed on the owner's charger yet.
 - **What a range shows depends on its width in pixels** (CSS container queries on `.segment`), not on its share of the bar. Check narrow ranges at phone width too.
