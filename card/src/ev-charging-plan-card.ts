@@ -80,12 +80,13 @@ type Ask = 'duration' | 'add' | 'rename' | 'delete' | null;
 /**
  * Row (0 or 1) of the drag thumb under each limit. Thumbs are wider than a
  * narrow range, so limits closer than this alternate between two rows.
- * Each value is the thumb's 33 px as a share of the narrowest bar of its
- * tier, so limits 10 % apart share a row on a bar of 330 px or more.
+ * Each value is the thumb's width as a share of the narrowest bar of its
+ * tier. The thumb shrinks from 33 to 28 px with the bar (`--thumb`), so
+ * limits 10 % apart share a row on a bar of 280 px or more.
  */
 const THUMB_CLEARANCE = 8; // battery %, on a bar wider than 420 px
-const THUMB_CLEARANCE_NARROW = 10; // on a bar of 330–420 px
-const THUMB_CLEARANCE_XS = 13; // on a bar under 330 px
+const THUMB_CLEARANCE_NARROW = 10; // on a bar of 280–420 px
+const THUMB_CLEARANCE_XS = 13; // on a bar under 280 px
 function thumbRows(plan: Segment[], clearance: number): number[] {
   const rows: number[] = [];
   for (let i = 0; i < plan.length - 1; i++) {
@@ -1206,8 +1207,10 @@ class EvChargingPlanCard extends LitElement {
     .thumb {
       position: absolute;
       top: calc(100% + 2px);
-      left: -16.5px;
-      width: 33px;
+      /* Just under 10 % of the bar, so limits 10 % apart fit side by side. */
+      --thumb: clamp(28px, 10cqi - 2px, 33px);
+      left: calc(var(--thumb) / -2);
+      width: var(--thumb);
       height: 26px;
       display: grid;
       place-items: center;
@@ -1295,7 +1298,7 @@ class EvChargingPlanCard extends LitElement {
       .axis.two-rows { margin-top: 36px; }
       .axis.two-rows-n { margin-top: 64px; }
     }
-    @container bar (max-width: 329px) {
+    @container bar (max-width: 279px) {
       .handle.low-n .thumb { top: calc(100% + 2px); }
       .handle.low-n .grip { bottom: 0; }
       .handle.low-xs .thumb { top: calc(100% + 30px); }
