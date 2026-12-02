@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from homeassistant.components import frontend
@@ -18,6 +19,10 @@ from .discovery import with_discovered_defaults
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the dashboard card and load it in the frontend."""
     hass.data.setdefault(DOMAIN, {})
@@ -29,7 +34,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         # The frontend is always there on a real install; it is only an
         # "after" dependency so the integration also loads without it.
         if "frontend" in hass.config.components:
-            frontend.add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+            # The address changes with the file, not only with the version:
+            # browsers keep the card for a long time, and a card changed
+            # without a version bump was not picked up after an update.
+            digest = await hass.async_add_executor_job(_digest, card)
+            frontend.add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}-{digest}")
     return True
 
 
