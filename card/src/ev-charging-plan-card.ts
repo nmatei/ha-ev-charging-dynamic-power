@@ -33,7 +33,7 @@ const MAX_PROFILES = 8;
 /** Not a stored profile: selecting it makes the integration let go of the charger. */
 const DISABLED = 'disabled';
 /** Choices offered when activating a profile; 0 = no time limit. */
-const DURATIONS = [0, 1, 2, 4, 8, 12, 24];
+const DURATIONS = [0, 1, 2, 3, 6, 12, 24];
 
 const ICONS: Record<Mode, string> = {
   fast: 'mdi:flash',
@@ -682,9 +682,9 @@ class EvChargingPlanCard extends LitElement {
     const t = this._t;
     const close = html`<button class="btn slim" @click=${() => (this._ask = null)}>${t.cancel}</button>`;
     if (this._ask === 'duration') {
-      // Three kinds of answer, three looks: no time limit (filled), a number
-      // of hours (outlined, on their own row), and backing out (plain text,
-      // always at the right of the first row).
+      // No time limit and backing out share the first row, Cancel always at
+      // its right. The hours sit below as clock faces: the ring is coloured
+      // from 12 o'clock as far as the hour hand travels in that time.
       return html`<div class="ask">
         <div class="ask-text">
           ${viewed.id === DISABLED ? t.disable_for : fill(t.activate_for, { name: viewed.name })}
@@ -693,12 +693,13 @@ class EvChargingPlanCard extends LitElement {
           <button class="btn slim primary" ?disabled=${this._busy} @click=${() => this._activate(0)}>
             <ha-icon icon="mdi:infinity"></ha-icon>${t.forever}
           </button>
-          <button class="btn slim ghost" @click=${() => (this._ask = null)}>${t.cancel}</button>
+          <button class="btn slim end" @click=${() => (this._ask = null)}>${t.cancel}</button>
         </div>
         <div class="chips hours">
           ${DURATIONS.filter((hours) => hours > 0).map(
             (hours) => html`<button
-              class="chip plain"
+              class="hour ${hours > 12 ? 'twice' : ''}"
+              style="--turn:${Math.min(hours, 12) / 12}turn"
               ?disabled=${this._busy}
               @click=${() => this._activate(hours)}
             >
@@ -1557,8 +1558,34 @@ class EvChargingPlanCard extends LitElement {
     .ask-text { display: block; margin-bottom: 8px; font-weight: 500; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .btn.slim { padding: 6px 12px; font-size: 0.95em; }
-    .btn.ghost { margin-left: auto; border-color: transparent; color: var(--secondary-text-color); background: transparent; }
-    .chips.hours { margin-top: 8px; }
+    .btn.end { margin-left: auto; }
+    /* One row also on a phone: the faces shrink before they wrap. */
+    .chips.hours { margin-top: 10px; gap: 6px 10px; flex-wrap: nowrap; padding: 4px; }
+    .hour {
+      --fill: var(--secondary-background-color, #2a2a2a);
+      flex: 0 1 46px;
+      min-width: 0;
+      aspect-ratio: 1;
+      padding: 0;
+      border: 3px solid transparent;
+      border-radius: 50%;
+      font: inherit;
+      font-size: 0.85em;
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--primary-text-color);
+      /* The ring is the border: grey all round, the elapsed part on top. */
+      background:
+        linear-gradient(var(--fill), var(--fill)) padding-box,
+        conic-gradient(var(--primary-color, #03a9f4) var(--turn), var(--divider-color, #444) 0) border-box;
+      cursor: pointer;
+    }
+    /* More than once round the clock: a second ring outside the first. */
+    .hour.twice {
+      box-shadow: 0 0 0 2px var(--fill), 0 0 0 4px var(--primary-color, #03a9f4);
+    }
+    .hour:disabled { opacity: 0.45; cursor: default; }
+    .hour:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 5px; }
     .chip.plain { padding: 6px 12px; }
     .chip:disabled { opacity: 0.45; cursor: default; }
     input.text { flex: 1 1 10em; width: auto; min-width: 0; font-weight: 500; font-size: 1em; }

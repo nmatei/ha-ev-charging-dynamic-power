@@ -92,7 +92,8 @@ Tot ce am cerut după varianta inițială, în ordinea în care a apărut.
 - când senzorul bateriei mașinii nu răspunde (Unavailable), folosim temporar ultima valoare cunoscută, fără limită de timp și inclusiv după un restart; planul se aplică în continuare cu ea
 - pe card, valoarea veche a bateriei apare cu gri
 - sus în dreapta, pentru „PV + min”, scriem întâi minimul, apoi PV (ex.: „6A + PV”, „8A + PV”), ca să văd dintr-o privire valoarea minimă
-- la „Activate … for”: „Until I change it” arată diferit de butoanele cu ore (el e „pentru totdeauna”), iar cele cu ore diferit de „Cancel”; „Until I change it” și „Cancel” stau pe primul rând, cu „Cancel” mereu la dreapta, iar orele pe rândul de dedesubt
+- la „Activate … for”: „Until I change it” arată diferit de butoanele cu ore (el e „pentru totdeauna”); „Until I change it” și „Cancel” stau pe primul rând, cu „Cancel” mereu la dreapta și cu borderul lui obișnuit, iar orele pe rândul de dedesubt
+- butoanele cu ore sunt 1, 2, 3, 6, 12 și 24 h, rotunde, ca niște ceasuri: peste borderul gri, partea parcursă e colorată cu albastrul lui „Until I change it”, pornind de la ora 12 (1 h = 1/12 din cerc, 6 h = jumătate, 12 h = tot cercul); 24 h arată diferit de celelalte
 - lângă „Split” și „Delete range” vreau și un buton „Close”, ca să pot închide ușor și după ce am dat scroll
 
 # TODO
