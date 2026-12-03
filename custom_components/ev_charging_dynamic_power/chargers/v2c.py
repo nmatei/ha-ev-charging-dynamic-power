@@ -446,7 +446,9 @@ class V2CAdapter(ChargerAdapter):
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             self._failed_at = now
             self._confirmed = None
-            self._power_mode_error = f"V2C dynamic power mode not set: {err}"
+            # A timeout has no message of its own.
+            reason = str(err) or type(err).__name__
+            self._power_mode_error = f"V2C dynamic power mode not set: {reason}"
             _LOGGER.warning("%s (%s)", self._power_mode_error, host)
             return
 

@@ -16,6 +16,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from ..const import CONF_CHARGE_MODE_SELECT, MODE_OFF
 from ..plan import Segment
@@ -168,12 +169,7 @@ class ChargerAdapter(ABC):
         if option not in (state.attributes.get("options") or []):
             return f"{option!r} is not offered by {entity_id}"
         _LOGGER.debug("%s -> %s", entity_id, option)
-        await self.hass.services.async_call(
-            "select",
-            "select_option",
-            {ATTR_ENTITY_ID: entity_id, "option": option},
-            blocking=True,
-        )
+        await self._call("select", "select_option", entity_id, option=option)
         return None
 
     def reset(self) -> None:
@@ -205,16 +201,35 @@ class ChargerAdapter(ABC):
             return None
         return state.state == STATE_ON
 
+    async def _call(
+        self, domain: str, service: str, entity_id: str, **data: Any
+    ) -> None:
+        """Call an action on a charger entity.
+
+        Charger integrations let their own errors through (a timeout from
+        the v2c library is not a HomeAssistantError). Raised as one, so the
+        controller reports it and tries again on the next tick.
+        """
+        try:
+            await self.hass.services.async_call(
+                domain, service, {ATTR_ENTITY_ID: entity_id, **data}, blocking=True
+            )
+        except HomeAssistantError:
+            raise
+        except Exception as err:
+            # A timeout has no message of its own.
+            reason = str(err) or type(err).__name__
+            raise HomeAssistantError(
+                f"{domain}.{service} failed on {entity_id}: {reason}"
+            ) from err
+
     async def _set_switch(self, entity_id: str | None, on: bool) -> bool:
         """Turn a switch on/off unless it is already there. True if written."""
         if not entity_id or self._is_on(entity_id) is on:
             return False
         _LOGGER.debug("%s -> %s", entity_id, "on" if on else "off")
-        await self.hass.services.async_call(
-            "switch",
-            SERVICE_TURN_ON if on else SERVICE_TURN_OFF,
-            {ATTR_ENTITY_ID: entity_id},
-            blocking=True,
+        await self._call(
+            "switch", SERVICE_TURN_ON if on else SERVICE_TURN_OFF, entity_id
         )
         return True
 
@@ -226,12 +241,7 @@ class ChargerAdapter(ABC):
         if current is not None and abs(current - value) < 0.01:
             return False
         _LOGGER.debug("%s -> %s", entity_id, value)
-        await self.hass.services.async_call(
-            "number",
-            "set_value",
-            {ATTR_ENTITY_ID: entity_id, "value": value},
-            blocking=True,
-        )
+        await self._call("number", "set_value", entity_id, value=value)
         return True
 
     def _number_limits(

@@ -677,3 +677,27 @@ async def test_settings_are_confirmed_once_the_charger_holds_them(
     controller.adapter.reported = {"DynamicPowerMode": 5}
     await controller.async_evaluate()
     assert hass.states.get("sensor.car_charger_pv_mode").state == "other"
+
+
+async def test_a_charger_entity_that_times_out_is_reported_and_retried(
+    hass: HomeAssistant, calls: Calls, aioclient_mock
+) -> None:
+    mock_charger(aioclient_mock, 2)
+    charger_states(hass, 45)
+    hass.states.async_set(DYNAMIC, "off")
+
+    # The v2c integration lets its library's timeout through as it is.
+    async def timeout(call) -> None:
+        raise TimeoutError
+
+    hass.services.async_register("switch", "turn_on", timeout)
+    await setup_entry(hass, CONFIG)
+    error = hass.states.get("sensor.car_charging_mode").attributes["last_error"]
+    assert error == f"switch.turn_on failed on {DYNAMIC}: TimeoutError"
+
+    # The charger answers again: the next evaluation finishes the job.
+    hass.services.async_register("switch", "turn_on", calls._switch)
+    hass.states.async_set(SOC, "46")
+    await hass.async_block_till_done()
+    assert hass.states.get(DYNAMIC).state == "on"
+    assert hass.states.get("sensor.car_charging_mode").attributes["last_error"] is None
